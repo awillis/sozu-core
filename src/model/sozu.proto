@@ -1,0 +1,101 @@
+syntax = "proto3";
+
+package sozu;
+
+// Protocol Buffers schema for Sozu — replaces XSD schemas
+// This is the canonical data format for the domain model
+
+message Model {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  repeated Diagram diagrams = 4;
+  map<string, string> entry_points = 5;
+}
+
+message Diagram {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  repeated ContainerStencil container_stencils = 4;
+  repeated StencilObject stencil_objects = 5;
+  map<string, string> policies = 6;
+}
+
+message ContainerStencil {
+  string id = 1;
+  string name = 2;
+  string target_diagram_id = 3;
+}
+
+message StencilObject {
+  oneof stencil_type {
+    Node node = 1;
+    Flow flow = 2;
+    Boundary boundary = 3;
+  }
+}
+
+message Node {
+  string id = 1;
+  string name = 2;
+  NodeType node_type = 3;
+  NodeAttributes attributes = 4;
+}
+
+message NodeType {
+  oneof node_type_value {
+    string compute = 1;
+    string data = 2;
+    string application = 3;
+    string service = 4;
+    string other = 5;
+  }
+}
+
+message NodeAttributes {
+  string data_classification = 1;
+  string data_provenance = 2;
+  string data_context = 3;
+  string data_sensitivity = 4;
+  string authorized_users = 5;
+  string description = 6;
+}
+
+message Flow {
+  string id = 1;
+  string name = 2;
+  FlowType flow_type = 3;
+  string source = 4;
+  string target = 5;
+  FlowAttributes attributes = 6;
+}
+
+message FlowType {
+  oneof flow_type_value {
+    string data = 1;
+    string control = 2;
+  }
+}
+
+message FlowAttributes {
+  string direction = 1;
+  bool auth_required = 2;
+  string authorized_users = 3;
+  string description = 4;
+}
+
+message Boundary {
+  string id = 1;
+  string name = 2;
+  BoundaryType boundary_type = 3;
+  string description = 4;
+}
+
+message BoundaryType {
+  oneof boundary_type_value {
+    string cross_boundary = 1;
+    string perimeter = 2;
+    string external = 3;
+  }
+}
