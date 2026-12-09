@@ -1,3 +1,3 @@
 pub mod core;
-pub mod model;
 pub mod domain;
+pub mod model;

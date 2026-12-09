@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
-use crate::core::node::Node;
-use crate::core::flow::Flow;
 use crate::core::boundary::Boundary;
+use crate::core::flow::Flow;
+use crate::core::node::Node;
 
 /// A diagram represents a single view or perspective of the model.
 /// Diagrams are connected via container stencils forming a DAG.

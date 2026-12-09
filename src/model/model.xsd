@@ -1,3 +1,0 @@
-// XSD schemas — deprecated, replaced by Protocol Buffers
-// These are kept for reference during migration
-// See src/model/sozu.proto for the new schema

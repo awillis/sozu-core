@@ -1,7 +1,7 @@
 use super::level::Level;
-use crate::core::node::DataClassification;
-use crate::core::flow::FlowType;
 use crate::core::boundary::BoundaryType;
+use crate::core::flow::FlowType;
+use crate::core::node::DataClassification;
 
 /// Governance defines the policy rules that apply to stencil objects.
 #[derive(Debug, Clone)]

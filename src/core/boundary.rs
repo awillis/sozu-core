@@ -12,9 +12,9 @@ pub struct Boundary {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum BoundaryType {
-    CrossBoundary,  // Between two nodes
-    Perimeter,      // Around a node
-    External,       // External boundary (internet, cloud edge)
+    CrossBoundary, // Between two nodes
+    Perimeter,     // Around a node
+    External,      // External boundary (internet, cloud edge)
 }
 
 impl fmt::Display for BoundaryType {
