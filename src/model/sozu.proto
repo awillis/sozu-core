@@ -2,38 +2,76 @@ syntax = "proto3";
 
 package sozu;
 
-// Protocol Buffers schema for Sozu — replaces XSD schemas
-// This is the canonical data format for the domain model
+// Canonical Protocol Buffers schema for Sozu domain models.
+// DataClassification is encoded as a 32-bit packed bitfield (uint32):
+//   bits 0..2   : sensitivity (0..5)
+//   bits 3..4   : integrity   (0..3)
+//   bits 5..6   : impact      (0..3)
+//   bits 7..9   : origin      (0..5)
+//   bits 10..17 : caveats     (8-bit bitmask)
+//   bits 18..20 : tlp         (0..4)
+//   bits 21..23 : ttl         (0..7)
 
-message Model {
-  string id = 1;
-  string name = 2;
+enum NodeType {
+  NODE_TYPE_UNSPECIFIED = 0;
+  NODE_TYPE_COMPUTE = 1;
+  NODE_TYPE_DATA = 2;
+  NODE_TYPE_APPLICATION = 3;
+  NODE_TYPE_SERVICE = 4;
+  NODE_TYPE_SERVER = 5;
+  NODE_TYPE_CLIENT = 6;
+  NODE_TYPE_DATABASE = 7;
+  NODE_TYPE_FIREWALL = 8;
+  NODE_TYPE_EXTERNAL_SERVICE = 9;
+  NODE_TYPE_OTHER = 10;
+}
+
+enum FlowType {
+  FLOW_TYPE_UNSPECIFIED = 0;
+  FLOW_TYPE_DATA = 1;
+  FLOW_TYPE_CONTROL = 2;
+}
+
+enum Direction {
+  DIRECTION_UNSPECIFIED = 0;
+  DIRECTION_INBOUND = 1;
+  DIRECTION_OUTBOUND = 2;
+  DIRECTION_BIDIRECTIONAL = 3;
+}
+
+enum BoundaryType {
+  BOUNDARY_TYPE_UNSPECIFIED = 0;
+  BOUNDARY_TYPE_CROSS_BOUNDARY = 1;
+  BOUNDARY_TYPE_PERIMETER = 2;
+  BOUNDARY_TYPE_EXTERNAL = 3;
+}
+
+enum Level {
+  LEVEL_UNSPECIFIED = 0;
+  LEVEL_CONTEXT = 1;
+  LEVEL_COMPONENT = 2;
+  LEVEL_PROCESS = 3;
+}
+
+enum RuleType {
+  RULE_TYPE_UNSPECIFIED = 0;
+  RULE_TYPE_CONFIDENTIALITY = 1;
+  RULE_TYPE_PROVENANCE = 2;
+  RULE_TYPE_CONTEXT = 3;
+  RULE_TYPE_FLOW = 4;
+  RULE_TYPE_BOUNDARY = 5;
+}
+
+message FlowCategory {
+  int32 value = 1;
+  string label = 2;
+}
+
+message NodeAttributes {
+  uint32 classification = 1;
+  repeated string authorized_users = 2;
   string description = 3;
-  repeated Diagram diagrams = 4;
-  map<string, string> entry_points = 5;
-}
-
-message Diagram {
-  string id = 1;
-  string name = 2;
-  string description = 3;
-  repeated ContainerStencil container_stencils = 4;
-  repeated StencilObject stencil_objects = 5;
-  map<string, string> policies = 6;
-}
-
-message ContainerStencil {
-  string id = 1;
-  string name = 2;
-  string target_diagram_id = 3;
-}
-
-message StencilObject {
-  oneof stencil_type {
-    Node node = 1;
-    Flow flow = 2;
-    Boundary boundary = 3;
-  }
+  map<string, string> custom = 4;
 }
 
 message Node {
@@ -41,25 +79,17 @@ message Node {
   string name = 2;
   NodeType node_type = 3;
   NodeAttributes attributes = 4;
+  string other_node_type = 5;
 }
 
-message NodeType {
-  oneof node_type_value {
-    string compute = 1;
-    string data = 2;
-    string application = 3;
-    string service = 4;
-    string other = 5;
-  }
-}
-
-message NodeAttributes {
-  string data_classification = 1;
-  string data_provenance = 2;
-  string data_context = 3;
-  string data_sensitivity = 4;
-  string authorized_users = 5;
+message FlowAttributes {
+  Direction direction = 1;
+  bool auth_required = 2;
+  repeated string authorized_users = 3;
+  uint32 classification = 4;
+  repeated FlowCategory categories = 5;
   string description = 6;
+  map<string, string> custom = 7;
 }
 
 message Flow {
@@ -71,31 +101,71 @@ message Flow {
   FlowAttributes attributes = 6;
 }
 
-message FlowType {
-  oneof flow_type_value {
-    string data = 1;
-    string control = 2;
-  }
-}
-
-message FlowAttributes {
-  string direction = 1;
-  bool auth_required = 2;
-  string authorized_users = 3;
-  string description = 4;
+message BoundaryAttributes {
+  uint32 classification = 1;
+  string description = 2;
+  map<string, string> custom = 3;
 }
 
 message Boundary {
   string id = 1;
   string name = 2;
   BoundaryType boundary_type = 3;
-  string description = 4;
+  BoundaryAttributes attributes = 4;
 }
 
-message BoundaryType {
-  oneof boundary_type_value {
-    string cross_boundary = 1;
-    string perimeter = 2;
-    string external = 3;
+message ContainerStencil {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  string target_diagram_id = 4;
+  uint32 classification = 5;
+  map<string, string> custom = 6;
+}
+
+message GovernanceRule {
+  RuleType rule_type = 1;
+  string policy = 2;
+  oneof target {
+    uint32 node_classification = 3;
+    FlowType flow_type = 4;
+    int32 flow_category = 5;
+    BoundaryType boundary_type = 6;
   }
+}
+
+message Governance {
+  Level level = 1;
+  repeated GovernanceRule rules = 2;
+}
+
+message Diagram {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  uint32 classification = 4;
+  repeated Node nodes = 5;
+  repeated Flow flows = 6;
+  repeated Boundary boundaries = 7;
+  repeated ContainerStencil container_stencils = 8;
+  map<string, string> policies = 9;
+  repeated Governance governance = 10;
+  map<string, string> custom = 11;
+}
+
+message Model {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  uint32 classification = 4;
+  repeated Diagram diagrams = 5;
+  map<string, string> entry_points = 6;
+  map<string, string> policies = 7;
+}
+
+message Template {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  Model model = 4;
 }

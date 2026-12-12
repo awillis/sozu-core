@@ -1,12 +1,15 @@
-/// Context, component and process level for governance
-#[derive(Debug, Clone, PartialEq)]
+use std::fmt;
+
+use serde::{Deserialize, Serialize};
+
+/// Context, component and process level for governance.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Level {
     Context,
     Component,
     Process,
 }
-
-use std::fmt;
 
 impl fmt::Display for Level {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

@@ -1,4 +1,5 @@
 pub mod boundary;
+pub mod classification;
 pub mod flow;
 pub mod governance;
 pub mod level;

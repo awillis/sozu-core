@@ -1,0 +1,12 @@
+[package]
+name = "sozu-ffi"
+version = "0.1.0"
+edition = "2021"
+license = "LGPL-3.0-only"
+description = "C-ABI FFI bridge for sozu-core (Dart/Flutter Desktop, Mobile, C/C++, Python)"
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+sozu-core = { path = "../.." }

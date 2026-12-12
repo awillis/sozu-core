@@ -1,23 +1,27 @@
+use serde::{Deserialize, Serialize};
+
 use super::level::Level;
 use crate::core::boundary::BoundaryType;
+use crate::core::classification::DataClassification;
 use crate::core::flow::FlowType;
-use crate::core::node::DataClassification;
 
 /// Governance defines the policy rules that apply to stencil objects.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Governance {
     pub level: Level,
+    #[serde(default)]
     pub rules: Vec<GovernanceRule>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GovernanceRule {
     pub rule_type: RuleType,
     pub target: RuleTarget,
     pub policy: String,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum RuleType {
     Confidentiality,
     Provenance,
@@ -26,10 +30,12 @@ pub enum RuleType {
     Boundary,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum RuleTarget {
     Node(DataClassification),
     Flow(FlowType),
+    FlowCategory(i32),
     Boundary(BoundaryType),
 }
 

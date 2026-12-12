@@ -1,21 +1,33 @@
+use std::collections::BTreeMap;
 use std::fmt;
+
+use serde::{Deserialize, Serialize};
+
+use crate::core::classification::DataClassification;
 
 /// A node represents a system component in the diagram.
 /// Nodes are the entities that produce, consume, or transform data.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Node {
     pub id: String,
     pub name: String,
     pub node_type: NodeType,
+    #[serde(default)]
     pub attributes: NodeAttributes,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum NodeType {
     Compute,
     Data,
     Application,
     Service,
+    Server,
+    Client,
+    Database,
+    Firewall,
+    ExternalService,
     Other(String),
 }
 
@@ -26,132 +38,26 @@ impl fmt::Display for NodeType {
             NodeType::Data => write!(f, "data"),
             NodeType::Application => write!(f, "application"),
             NodeType::Service => write!(f, "service"),
-            NodeType::Other(s) => write!(f, "{}", s),
+            NodeType::Server => write!(f, "server"),
+            NodeType::Client => write!(f, "client"),
+            NodeType::Database => write!(f, "database"),
+            NodeType::Firewall => write!(f, "firewall"),
+            NodeType::ExternalService => write!(f, "external_service"),
+            NodeType::Other(s) => write!(f, "{s}"),
         }
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NodeAttributes {
-    pub data_classification: Option<DataClassification>,
-    pub data_provenance: Option<DataProvenance>,
-    pub data_context: Option<DataContext>,
-    pub data_sensitivity: Option<DataSensitivity>,
-    pub authorized_users: Option<String>,
+    #[serde(default)]
+    pub classification: DataClassification,
+    #[serde(default)]
+    pub authorized_users: Vec<String>,
+    #[serde(default)]
     pub description: String,
-}
-
-impl Default for NodeAttributes {
-    fn default() -> Self {
-        Self {
-            data_classification: None,
-            data_provenance: None,
-            data_context: None,
-            data_sensitivity: None,
-            authorized_users: None,
-            description: String::new(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum DataClassification {
-    Unknown,
-    Configuration,
-    Credential,
-    Content,
-    Metadata,
-    Log,
-}
-
-impl fmt::Display for DataClassification {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            DataClassification::Unknown => write!(f, "unknown"),
-            DataClassification::Configuration => write!(f, "configuration"),
-            DataClassification::Credential => write!(f, "credential"),
-            DataClassification::Content => write!(f, "content"),
-            DataClassification::Metadata => write!(f, "metadata"),
-            DataClassification::Log => write!(f, "log"),
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum DataProvenance {
-    Unknown,
-    OwnerOperator,
-    ThirdParty,
-    Public,
-    User,
-}
-
-impl fmt::Display for DataProvenance {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            DataProvenance::Unknown => write!(f, "unknown"),
-            DataProvenance::OwnerOperator => write!(f, "owner-operator"),
-            DataProvenance::ThirdParty => write!(f, "third-party"),
-            DataProvenance::Public => write!(f, "public"),
-            DataProvenance::User => write!(f, "user"),
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum DataSensitivity {
-    Unknown,
-    Public,
-    Internal,
-    Confidential,
-    Secret(u8),
-}
-
-impl Default for DataSensitivity {
-    fn default() -> Self {
-        DataSensitivity::Unknown
-    }
-}
-
-impl fmt::Display for DataSensitivity {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            DataSensitivity::Unknown => write!(f, "unknown"),
-            DataSensitivity::Public => write!(f, "public"),
-            DataSensitivity::Internal => write!(f, "internal"),
-            DataSensitivity::Confidential => write!(f, "confidential"),
-            DataSensitivity::Secret(n) => write!(f, "secret({})", n),
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum DataContext {
-    Unknown,
-    Configuration,
-    Credential,
-    Content,
-    Metadata,
-    Log,
-}
-
-impl Default for DataContext {
-    fn default() -> Self {
-        DataContext::Unknown
-    }
-}
-
-impl fmt::Display for DataContext {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            DataContext::Unknown => write!(f, "unknown"),
-            DataContext::Configuration => write!(f, "configuration"),
-            DataContext::Credential => write!(f, "credential"),
-            DataContext::Content => write!(f, "content"),
-            DataContext::Metadata => write!(f, "metadata"),
-            DataContext::Log => write!(f, "log"),
-        }
-    }
+    #[serde(default)]
+    pub custom: BTreeMap<String, String>,
 }
 
 impl Node {
@@ -162,5 +68,43 @@ impl Node {
             node_type,
             attributes: NodeAttributes::default(),
         }
+    }
+
+    pub fn with_classification(mut self, classification: DataClassification) -> Self {
+        self.attributes.classification = classification;
+        self
+    }
+
+    pub fn with_description(mut self, description: impl Into<String>) -> Self {
+        self.attributes.description = description.into();
+        self
+    }
+
+    pub fn server(id: impl Into<String>, name: impl Into<String>) -> Self {
+        Self::new(id, name, NodeType::Server)
+    }
+
+    pub fn client(id: impl Into<String>, name: impl Into<String>) -> Self {
+        Self::new(id, name, NodeType::Client)
+    }
+
+    pub fn database(id: impl Into<String>, name: impl Into<String>) -> Self {
+        Self::new(id, name, NodeType::Database)
+    }
+
+    pub fn application(id: impl Into<String>, name: impl Into<String>) -> Self {
+        Self::new(id, name, NodeType::Application)
+    }
+
+    pub fn service(id: impl Into<String>, name: impl Into<String>) -> Self {
+        Self::new(id, name, NodeType::Service)
+    }
+
+    pub fn firewall(id: impl Into<String>, name: impl Into<String>) -> Self {
+        Self::new(id, name, NodeType::Firewall)
+    }
+
+    pub fn external_service(id: impl Into<String>, name: impl Into<String>) -> Self {
+        Self::new(id, name, NodeType::ExternalService)
     }
 }
