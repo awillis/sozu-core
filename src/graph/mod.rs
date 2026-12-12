@@ -24,6 +24,7 @@ pub enum IssueCode {
     MissingFlowTarget,
     DanglingFlowSource,
     DanglingFlowTarget,
+    SelfLoopFlow,
     EmptyContainerTarget,
 }
 
@@ -297,6 +298,18 @@ pub fn validate_diagram_integrity(diagram: &Diagram) -> Vec<GraphIssue> {
                 ),
             ));
         }
+
+        if !flow.source.trim().is_empty() && flow.source == flow.target {
+            issues.push(GraphIssue::new(
+                IssueCode::SelfLoopFlow,
+                Some(diagram.id.clone()),
+                Some(flow.id.clone()),
+                format!(
+                    "Flow '{}' cannot connect node '{}' to itself.",
+                    flow.id, flow.source
+                ),
+            ));
+        }
     }
 
     let mut boundary_ids = BTreeSet::new();
@@ -443,10 +456,12 @@ mod tests {
         d.add_node(Node::server("n1", "Web"));
         d.add_flow(Flow::data("f1", "Missing source", "", "n1"));
         d.add_flow(Flow::data("f2", "Dangling target", "n1", "n-missing"));
+        d.add_flow(Flow::data("f3", "Self loop", "n1", "n1"));
 
         let issues = validate_diagram_integrity(&d);
         assert!(issues.iter().any(|i| i.code == IssueCode::MissingFlowSource));
         assert!(issues.iter().any(|i| i.code == IssueCode::DanglingFlowTarget));
+        assert!(issues.iter().any(|i| i.code == IssueCode::SelfLoopFlow));
     }
 
     #[test]
