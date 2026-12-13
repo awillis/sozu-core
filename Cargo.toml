@@ -3,12 +3,12 @@ name = "sozu-core"
 version = "0.1.0"
 edition = "2021"
 license = "LGPL-3.0-only"
-description = "Core domain model, classification vector, Protobuf serialization, DAG graph engine, and embedded Rego policy engine for Sozu"
+description = "Core domain model, classification vector, Protobuf serialization, DAG graph engine, and embedded Rego policy engine"
 
 [workspace]
 members = [
-    "crates/sozu-ffi",
-    "crates/sozu-wasm",
+    "crates/ffi",
+    "crates/wasm",
 ]
 
 [features]

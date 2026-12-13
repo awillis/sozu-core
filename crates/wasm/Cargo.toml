@@ -3,11 +3,11 @@ name = "sozu-wasm"
 version = "0.1.0"
 edition = "2021"
 license = "LGPL-3.0-only"
-description = "WebAssembly (wasm-bindgen) bridge for sozu-core (Web Workers and Flutter Web)"
+description = "WebAssembly (wasm-bindgen) bridge (Web Workers and Flutter Web)"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-sozu-core = { path = "../.." }
+engine = { package = "sozu-core", path = "../.." }
 wasm-bindgen = "0.2"

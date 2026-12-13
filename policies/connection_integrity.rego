@@ -1,4 +1,4 @@
-package sozu.policies.connection_integrity
+package policies.connection_integrity
 
 # Every flow must specify a non-empty source node ID.
 deny contains violation if {

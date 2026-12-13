@@ -1,8 +1,8 @@
 syntax = "proto3";
 
-package sozu;
+package model;
 
-// Canonical Protocol Buffers schema for Sozu domain models.
+// Canonical Protocol Buffers schema for domain models.
 // DataClassification is encoded as a 32-bit packed bitfield (uint32):
 //   bits 0..2   : sensitivity (0..5)
 //   bits 3..4   : integrity   (0..3)

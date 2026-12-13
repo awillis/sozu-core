@@ -1,4 +1,4 @@
-//! Built-in starter Rego v1 policies bundled into `sozu-core`.
+//! Built-in starter Rego v1 policies.
 
 pub const CONNECTION_INTEGRITY_ID: &str = "connection_integrity.rego";
 pub const CONNECTION_INTEGRITY_REGO: &str =

@@ -1,4 +1,4 @@
-//! Graph integrity, DAG cycle detection, and classification propagation for Sozu models.
+//! Graph integrity, DAG cycle detection, and classification propagation for domain models.
 
 use std::collections::{BTreeMap, BTreeSet};
 

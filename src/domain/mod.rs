@@ -1,4 +1,4 @@
-//! Unified re-exports of the canonical Sozu domain model.
+//! Unified re-exports of the canonical domain model.
 
 pub use crate::core::boundary::{Boundary, BoundaryAttributes, BoundaryType};
 pub use crate::core::classification::{

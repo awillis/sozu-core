@@ -1,9 +1,9 @@
-//! WebAssembly (`wasm-bindgen`) bridge for `sozu-core`.
+//! WebAssembly (`wasm-bindgen`) bridge for the core engine.
 //!
-//! Targets browser Web Workers (`sozu-tmt/web/workers/validation_worker.js`) and
-//! Flutter Web via `wasm-pack build --target web` or `--target no-modules`.
+//! Targets browser Web Workers and Flutter Web via
+//! `wasm-pack build --target web` or `--target no-modules`.
 
-use sozu_core::facade::{self, FacadeError};
+use engine::facade::{self, FacadeError};
 use wasm_bindgen::prelude::*;
 
 fn to_js_err(err: FacadeError) -> JsValue {

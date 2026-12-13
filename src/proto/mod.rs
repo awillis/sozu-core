@@ -1,4 +1,4 @@
-//! Wire-compatible Protocol Buffers bindings matching `src/model/sozu.proto`.
+//! Wire-compatible Protocol Buffers bindings matching `src/model/model.proto`.
 //!
 //! Implemented directly with `prost` derive macros so builds do not require an
 //! external `protoc` binary on host or cross-compilation targets (`aarch64`, `wasm32`).
@@ -26,7 +26,7 @@ pub enum ProtoError {
     MissingField(&'static str),
 }
 
-// --- Enumerations (tag-matched to src/model/sozu.proto) ---
+// --- Enumerations (tag-matched to src/model/model.proto) ---
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, prost::Enumeration)]
 #[repr(i32)]
@@ -90,7 +90,7 @@ pub enum ProtoRuleType {
     Boundary = 5,
 }
 
-// --- Messages (tag-matched to src/model/sozu.proto) ---
+// --- Messages (tag-matched to src/model/model.proto) ---
 
 #[derive(Clone, PartialEq, prost::Message)]
 pub struct ProtoFlowCategory {
@@ -877,7 +877,7 @@ mod tests {
 
         d1.add_boundary(Boundary::perimeter("b1", "VPC Perimeter").with_classification(dc_db));
         d1.add_container_stencil(ContainerStencil::new("c1", "Data Tier", "d2"));
-        d1.add_policy("p1", "package sozu.policies\ndeny[msg] { false }");
+        d1.add_policy("p1", "package policies\ndeny[msg] { false }");
 
         let mut gov = Governance::new(Level::Component);
         gov.add_rule(GovernanceRule {
@@ -900,7 +900,7 @@ mod tests {
         model.add_diagram(d1);
         model.add_diagram(d2);
         model.set_entry_point("security", "d1");
-        model.add_policy("global-1", "package sozu.global");
+        model.add_policy("global-1", "package global");
         model
     }
 

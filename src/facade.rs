@@ -1,6 +1,6 @@
-//! Coarse-grained, cross-language facade over `sozu-core`.
+//! Coarse-grained, cross-language facade over the core engine.
 //!
-//! Designed as the single entry point for FFI (`sozu-ffi`), WebAssembly (`sozu-wasm`),
+//! Designed as the single entry point for FFI, WebAssembly,
 //! and future bindings so callers pay serialization cost once per logical operation
 //! rather than per UI frame.
 

@@ -1,4 +1,4 @@
-package sozu.policies.classification_security
+package policies.classification_security
 
 # Confidential or higher data flows (sensitivity >= 2) must require authentication.
 deny contains violation if {

@@ -44,7 +44,7 @@ pub enum PolicyError {
     Evaluate { rule: String, message: String },
 }
 
-/// Embedded Rego policy engine for evaluating Sozu diagrams and models.
+/// Embedded Rego policy engine for evaluating diagrams and models.
 #[derive(Debug, Clone, Default)]
 pub struct PolicyEngine {
     policies: BTreeMap<String, String>,
@@ -60,7 +60,7 @@ impl PolicyEngine {
         }
     }
 
-    /// Creates a policy engine preloaded with Sozu's built-in starter policies.
+    /// Creates a policy engine preloaded with built-in starter policies.
     pub fn with_builtins() -> Self {
         let mut engine = Self::new();
         engine.add_builtin_policies();
@@ -341,7 +341,7 @@ mod tests {
         );
 
         let custom_policy = r#"
-package sozu.custom.payments
+package custom.payments
 
 deny contains violation if {
     some flow in input.diagram.flows
@@ -358,7 +358,7 @@ deny contains violation if {
 "#;
 
         let simple_string_policy = r#"
-package sozu.custom.simple
+package custom.simple
 
 deny contains msg if {
     some flow in input.diagram.flows
@@ -384,7 +384,7 @@ deny contains msg if {
 
         let simple = violations
             .iter()
-            .find(|v| v.package == "data.sozu.custom.simple")
+            .find(|v| v.package == "data.custom.simple")
             .expect("string violation present");
         assert_eq!(simple.severity, Severity::Error);
         assert_eq!(simple.message, "Simple string violation for f-pay");
@@ -400,7 +400,7 @@ deny contains msg if {
         d2.add_policy(
             "local.rego",
             r#"
-package sozu.local.check
+package local.check
 deny contains "Local rule triggered" if {
     count(input.diagram.nodes) == 1
 }

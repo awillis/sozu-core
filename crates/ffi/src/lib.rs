@@ -1,7 +1,7 @@
-//! Panic-safe C-ABI bridge for `sozu-core`.
+//! Panic-safe C-ABI bridge for the core engine.
 //!
-//! All returned heap allocations must be released with `sozu_string_result_free`
-//! or `sozu_bytes_result_free`.
+//! All returned heap allocations must be released with `core_string_result_free`
+//! or `core_bytes_result_free`.
 
 use std::ffi::{CStr, CString};
 use std::mem::ManuallyDrop;
@@ -10,12 +10,12 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::ptr;
 use std::slice;
 
-use sozu_core::facade::{self, FacadeError};
+use engine::facade::{self, FacadeError};
 
 /// Result envelope for C-ABI functions returning a UTF-8 JSON string.
 /// Exactly one of `data` or `error` is non-null.
 #[repr(C)]
-pub struct SozuStringResult {
+pub struct CoreStringResult {
     pub data: *mut c_char,
     pub error: *mut c_char,
 }
@@ -24,7 +24,7 @@ pub struct SozuStringResult {
 /// On success `error` is null and `(data, len, cap)` holds the allocated buffer.
 /// On failure `data` is null (`len == 0`, `cap == 0`) and `error` is non-null.
 #[repr(C)]
-pub struct SozuBytesResult {
+pub struct CoreBytesResult {
     pub data: *mut u8,
     pub len: usize,
     pub cap: usize,
@@ -40,23 +40,23 @@ fn to_c_string(s: String) -> *mut c_char {
     }
 }
 
-fn string_ok(s: String) -> SozuStringResult {
-    SozuStringResult {
+fn string_ok(s: String) -> CoreStringResult {
+    CoreStringResult {
         data: to_c_string(s),
         error: ptr::null_mut(),
     }
 }
 
-fn string_err(msg: impl Into<String>) -> SozuStringResult {
-    SozuStringResult {
+fn string_err(msg: impl Into<String>) -> CoreStringResult {
+    CoreStringResult {
         data: ptr::null_mut(),
         error: to_c_string(msg.into()),
     }
 }
 
-fn bytes_ok(bytes: Vec<u8>) -> SozuBytesResult {
+fn bytes_ok(bytes: Vec<u8>) -> CoreBytesResult {
     let mut buf = ManuallyDrop::new(bytes);
-    SozuBytesResult {
+    CoreBytesResult {
         data: buf.as_mut_ptr(),
         len: buf.len(),
         cap: buf.capacity(),
@@ -64,8 +64,8 @@ fn bytes_ok(bytes: Vec<u8>) -> SozuBytesResult {
     }
 }
 
-fn bytes_err(msg: impl Into<String>) -> SozuBytesResult {
-    SozuBytesResult {
+fn bytes_err(msg: impl Into<String>) -> CoreBytesResult {
+    CoreBytesResult {
         data: ptr::null_mut(),
         len: 0,
         cap: 0,
@@ -92,25 +92,25 @@ unsafe fn read_optional_str<'a>(ptr: *const c_char, name: &str) -> Result<Option
         .map_err(|e| format!("invalid UTF-8 in '{name}': {e}"))
 }
 
-fn wrap_string<F>(f: F) -> SozuStringResult
+fn wrap_string<F>(f: F) -> CoreStringResult
 where
     F: FnOnce() -> Result<String, String>,
 {
     match catch_unwind(AssertUnwindSafe(f)) {
         Ok(Ok(data)) => string_ok(data),
         Ok(Err(err)) => string_err(err),
-        Err(_) => string_err("internal panic in sozu-ffi"),
+        Err(_) => string_err("internal FFI panic"),
     }
 }
 
-fn wrap_bytes<F>(f: F) -> SozuBytesResult
+fn wrap_bytes<F>(f: F) -> CoreBytesResult
 where
     F: FnOnce() -> Result<Vec<u8>, String>,
 {
     match catch_unwind(AssertUnwindSafe(f)) {
         Ok(Ok(bytes)) => bytes_ok(bytes),
         Ok(Err(err)) => bytes_err(err),
-        Err(_) => bytes_err("internal panic in sozu-ffi"),
+        Err(_) => bytes_err("internal FFI panic"),
     }
 }
 
@@ -120,12 +120,12 @@ fn map_facade_err(err: FacadeError) -> String {
 
 // --- Memory Management ---
 
-/// Frees a `SozuStringResult` returned by any `sozu_*` function.
+/// Frees a `CoreStringResult` returned by any `core_*` function.
 ///
 /// # Safety
-/// Must be called at most once per returned `SozuStringResult`.
+/// Must be called at most once per returned `CoreStringResult`.
 #[no_mangle]
-pub unsafe extern "C" fn sozu_string_result_free(result: SozuStringResult) {
+pub unsafe extern "C" fn core_string_result_free(result: CoreStringResult) {
     if !result.data.is_null() {
         drop(unsafe { CString::from_raw(result.data) });
     }
@@ -134,12 +134,12 @@ pub unsafe extern "C" fn sozu_string_result_free(result: SozuStringResult) {
     }
 }
 
-/// Frees a `SozuBytesResult` returned by any `sozu_*_to_proto` function.
+/// Frees a `CoreBytesResult` returned by any `core_*_to_proto` function.
 ///
 /// # Safety
-/// Must be called at most once per returned `SozuBytesResult`.
+/// Must be called at most once per returned `CoreBytesResult`.
 #[no_mangle]
-pub unsafe extern "C" fn sozu_bytes_result_free(result: SozuBytesResult) {
+pub unsafe extern "C" fn core_bytes_result_free(result: CoreBytesResult) {
     if !result.data.is_null() {
         drop(unsafe { Vec::from_raw_parts(result.data, result.len, result.cap) });
     }
@@ -152,13 +152,13 @@ pub unsafe extern "C" fn sozu_bytes_result_free(result: SozuBytesResult) {
 
 /// High-Water-Mark merge of two 32-bit `DataClassification` vectors.
 #[no_mangle]
-pub extern "C" fn sozu_merge_classification(a: u32, b: u32) -> u32 {
+pub extern "C" fn core_merge_classification(a: u32, b: u32) -> u32 {
     facade::merge_classification(a, b)
 }
 
 /// Decodes a 32-bit `DataClassification` vector into JSON.
 #[no_mangle]
-pub extern "C" fn sozu_decode_classification_json(raw: u32) -> SozuStringResult {
+pub extern "C" fn core_decode_classification_json(raw: u32) -> CoreStringResult {
     wrap_string(|| facade::decode_classification_json(raw).map_err(map_facade_err))
 }
 
@@ -169,7 +169,7 @@ pub extern "C" fn sozu_decode_classification_json(raw: u32) -> SozuStringResult 
 /// # Safety
 /// `model_json` must be a valid NUL-terminated UTF-8 string (or null, which returns an error).
 #[no_mangle]
-pub unsafe extern "C" fn sozu_validate_model_json(model_json: *const c_char) -> SozuStringResult {
+pub unsafe extern "C" fn core_validate_model_json(model_json: *const c_char) -> CoreStringResult {
     wrap_string(|| {
         let json = unsafe { read_required_str(model_json, "model_json") }?;
         facade::validate_model_json(json).map_err(map_facade_err)
@@ -181,9 +181,9 @@ pub unsafe extern "C" fn sozu_validate_model_json(model_json: *const c_char) -> 
 /// # Safety
 /// `diagram_json` must be a valid NUL-terminated UTF-8 string.
 #[no_mangle]
-pub unsafe extern "C" fn sozu_validate_diagram_json(
+pub unsafe extern "C" fn core_validate_diagram_json(
     diagram_json: *const c_char,
-) -> SozuStringResult {
+) -> CoreStringResult {
     wrap_string(|| {
         let json = unsafe { read_required_str(diagram_json, "diagram_json") }?;
         facade::validate_diagram_json(json).map_err(map_facade_err)
@@ -195,9 +195,9 @@ pub unsafe extern "C" fn sozu_validate_diagram_json(
 /// # Safety
 /// `diagram_json` must be a valid NUL-terminated UTF-8 string.
 #[no_mangle]
-pub unsafe extern "C" fn sozu_propagate_classifications_json(
+pub unsafe extern "C" fn core_propagate_classifications_json(
     diagram_json: *const c_char,
-) -> SozuStringResult {
+) -> CoreStringResult {
     wrap_string(|| {
         let json = unsafe { read_required_str(diagram_json, "diagram_json") }?;
         facade::propagate_classifications_json(json).map_err(map_facade_err)
@@ -212,11 +212,11 @@ pub unsafe extern "C" fn sozu_propagate_classifications_json(
 /// # Safety
 /// Non-null pointers must be valid NUL-terminated UTF-8 strings.
 #[no_mangle]
-pub unsafe extern "C" fn sozu_evaluate_diagram_json(
+pub unsafe extern "C" fn core_evaluate_diagram_json(
     diagram_json: *const c_char,
     include_builtins: bool,
     extra_policies_json: *const c_char,
-) -> SozuStringResult {
+) -> CoreStringResult {
     wrap_string(|| {
         let json = unsafe { read_required_str(diagram_json, "diagram_json") }?;
         let extra = unsafe { read_optional_str(extra_policies_json, "extra_policies_json") }?;
@@ -230,11 +230,11 @@ pub unsafe extern "C" fn sozu_evaluate_diagram_json(
 /// # Safety
 /// Non-null pointers must be valid NUL-terminated UTF-8 strings.
 #[no_mangle]
-pub unsafe extern "C" fn sozu_evaluate_model_json(
+pub unsafe extern "C" fn core_evaluate_model_json(
     model_json: *const c_char,
     include_builtins: bool,
     extra_policies_json: *const c_char,
-) -> SozuStringResult {
+) -> CoreStringResult {
     wrap_string(|| {
         let json = unsafe { read_required_str(model_json, "model_json") }?;
         let extra = unsafe { read_optional_str(extra_policies_json, "extra_policies_json") }?;
@@ -244,7 +244,7 @@ pub unsafe extern "C" fn sozu_evaluate_model_json(
 
 /// Returns bundled starter Rego policies as a JSON object `{ "id": "rego source" }`.
 #[no_mangle]
-pub extern "C" fn sozu_builtin_policies_json() -> SozuStringResult {
+pub extern "C" fn core_builtin_policies_json() -> CoreStringResult {
     wrap_string(|| facade::builtin_policies_json().map_err(map_facade_err))
 }
 
@@ -255,7 +255,7 @@ pub extern "C" fn sozu_builtin_policies_json() -> SozuStringResult {
 /// # Safety
 /// `model_json` must be a valid NUL-terminated UTF-8 string.
 #[no_mangle]
-pub unsafe extern "C" fn sozu_model_json_to_proto(model_json: *const c_char) -> SozuBytesResult {
+pub unsafe extern "C" fn core_model_json_to_proto(model_json: *const c_char) -> CoreBytesResult {
     wrap_bytes(|| {
         let json = unsafe { read_required_str(model_json, "model_json") }?;
         facade::model_json_to_proto(json).map_err(map_facade_err)
@@ -267,10 +267,10 @@ pub unsafe extern "C" fn sozu_model_json_to_proto(model_json: *const c_char) -> 
 /// # Safety
 /// If `len > 0`, `data` must point to `len` valid readable bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sozu_model_proto_to_json(
+pub unsafe extern "C" fn core_model_proto_to_json(
     data: *const u8,
     len: usize,
-) -> SozuStringResult {
+) -> CoreStringResult {
     wrap_string(|| {
         let bytes = read_bytes(data, len)?;
         facade::model_proto_to_json(bytes).map_err(map_facade_err)
@@ -282,9 +282,9 @@ pub unsafe extern "C" fn sozu_model_proto_to_json(
 /// # Safety
 /// `diagram_json` must be a valid NUL-terminated UTF-8 string.
 #[no_mangle]
-pub unsafe extern "C" fn sozu_diagram_json_to_proto(
+pub unsafe extern "C" fn core_diagram_json_to_proto(
     diagram_json: *const c_char,
-) -> SozuBytesResult {
+) -> CoreBytesResult {
     wrap_bytes(|| {
         let json = unsafe { read_required_str(diagram_json, "diagram_json") }?;
         facade::diagram_json_to_proto(json).map_err(map_facade_err)
@@ -296,10 +296,10 @@ pub unsafe extern "C" fn sozu_diagram_json_to_proto(
 /// # Safety
 /// If `len > 0`, `data` must point to `len` valid readable bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sozu_diagram_proto_to_json(
+pub unsafe extern "C" fn core_diagram_proto_to_json(
     data: *const u8,
     len: usize,
-) -> SozuStringResult {
+) -> CoreStringResult {
     wrap_string(|| {
         let bytes = read_bytes(data, len)?;
         facade::diagram_proto_to_json(bytes).map_err(map_facade_err)
@@ -311,9 +311,9 @@ pub unsafe extern "C" fn sozu_diagram_proto_to_json(
 /// # Safety
 /// `template_json` must be a valid NUL-terminated UTF-8 string.
 #[no_mangle]
-pub unsafe extern "C" fn sozu_template_json_to_proto(
+pub unsafe extern "C" fn core_template_json_to_proto(
     template_json: *const c_char,
-) -> SozuBytesResult {
+) -> CoreBytesResult {
     wrap_bytes(|| {
         let json = unsafe { read_required_str(template_json, "template_json") }?;
         facade::template_json_to_proto(json).map_err(map_facade_err)
@@ -325,10 +325,10 @@ pub unsafe extern "C" fn sozu_template_json_to_proto(
 /// # Safety
 /// If `len > 0`, `data` must point to `len` valid readable bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sozu_template_proto_to_json(
+pub unsafe extern "C" fn core_template_proto_to_json(
     data: *const u8,
     len: usize,
-) -> SozuStringResult {
+) -> CoreStringResult {
     wrap_string(|| {
         let bytes = read_bytes(data, len)?;
         facade::template_proto_to_json(bytes).map_err(map_facade_err)
@@ -348,9 +348,9 @@ fn read_bytes<'a>(data: *const u8, len: usize) -> Result<&'a [u8], String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sozu_core::domain::{Caveat, DataClassification, Diagram, Flow, Model, Node, Sensitivity};
+    use engine::domain::{Caveat, DataClassification, Diagram, Flow, Model, Node, Sensitivity};
 
-    unsafe fn take_string(res: SozuStringResult) -> Result<String, String> {
+    unsafe fn take_string(res: CoreStringResult) -> Result<String, String> {
         let out = if !res.error.is_null() {
             Err(unsafe { CStr::from_ptr(res.error) }
                 .to_string_lossy()
@@ -360,7 +360,7 @@ mod tests {
                 .to_string_lossy()
                 .into_owned())
         };
-        unsafe { sozu_string_result_free(res) };
+        unsafe { core_string_result_free(res) };
         out
     }
 
@@ -373,13 +373,16 @@ mod tests {
             .with_sensitivity(Sensitivity::TopSecret)
             .with_caveat(Caveat::Pii)
             .value();
-        let merged = sozu_merge_classification(a, b);
-        assert_eq!(DataClassification::new(merged).sensitivity(), Some(Sensitivity::TopSecret));
+        let merged = core_merge_classification(a, b);
+        assert_eq!(
+            DataClassification::new(merged).sensitivity(),
+            Some(Sensitivity::TopSecret)
+        );
 
-        let decoded = unsafe { take_string(sozu_decode_classification_json(merged)) }.unwrap();
+        let decoded = unsafe { take_string(core_decode_classification_json(merged)) }.unwrap();
         assert!(decoded.contains("\"pii\""));
 
-        let err = unsafe { take_string(sozu_validate_model_json(ptr::null())) }.unwrap_err();
+        let err = unsafe { take_string(core_validate_model_json(ptr::null())) }.unwrap_err();
         assert!(err.contains("null pointer"));
     }
 
@@ -398,17 +401,16 @@ mod tests {
 
         let model_c = CString::new(model.to_json().unwrap()).unwrap();
 
-        let pb_res = unsafe { sozu_model_json_to_proto(model_c.as_ptr()) };
+        let pb_res = unsafe { core_model_json_to_proto(model_c.as_ptr()) };
         assert!(pb_res.error.is_null());
         assert!(pb_res.len > 0);
 
-        let json_res = unsafe { sozu_model_proto_to_json(pb_res.data, pb_res.len) };
-        unsafe { sozu_bytes_result_free(pb_res) };
+        let json_res = unsafe { core_model_proto_to_json(pb_res.data, pb_res.len) };
+        unsafe { core_bytes_result_free(pb_res) };
         let roundtrip = unsafe { take_string(json_res) }.unwrap();
         assert_eq!(Model::from_json(&roundtrip).unwrap(), model);
 
-        let eval_res =
-            unsafe { sozu_evaluate_model_json(model_c.as_ptr(), true, ptr::null()) };
+        let eval_res = unsafe { core_evaluate_model_json(model_c.as_ptr(), true, ptr::null()) };
         let violations_json = unsafe { take_string(eval_res) }.unwrap();
         assert!(violations_json.contains("classification_security.unauthenticated_sensitive_flow"));
     }

@@ -1,4 +1,4 @@
-package sozu.policies.boundary_integrity
+package policies.boundary_integrity
 
 # A diagram defining a perimeter boundary must host at least one node.
 deny contains violation if {
