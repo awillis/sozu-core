@@ -1,0 +1,183 @@
+syntax = "proto3";
+
+package sozu.engine.v1;
+
+import "model.proto";
+
+enum IssueCode {
+  ISSUE_CODE_UNSPECIFIED = 0;
+  ISSUE_CODE_DAG_CYCLE_DETECTED = 1;
+  ISSUE_CODE_MISSING_TARGET_DIAGRAM = 2;
+  ISSUE_CODE_INVALID_ENTRY_POINT = 3;
+  ISSUE_CODE_DUPLICATE_NODE_ID = 4;
+  ISSUE_CODE_DUPLICATE_FLOW_ID = 5;
+  ISSUE_CODE_DUPLICATE_BOUNDARY_ID = 6;
+  ISSUE_CODE_DUPLICATE_CONTAINER_ID = 7;
+  ISSUE_CODE_MISSING_FLOW_SOURCE = 8;
+  ISSUE_CODE_MISSING_FLOW_TARGET = 9;
+  ISSUE_CODE_DANGLING_FLOW_SOURCE = 10;
+  ISSUE_CODE_DANGLING_FLOW_TARGET = 11;
+  ISSUE_CODE_SELF_LOOP_FLOW = 12;
+  ISSUE_CODE_EMPTY_CONTAINER_TARGET = 13;
+  ISSUE_CODE_DANGLING_PORT_NODE = 14;
+  ISSUE_CODE_MISSING_TARGET_PORT = 15;
+  ISSUE_CODE_PORT_DIRECTION_MISMATCH = 16;
+  ISSUE_CODE_MISSING_PARENT_BOUNDARY = 17;
+  ISSUE_CODE_BOUNDARY_CYCLE_DETECTED = 18;
+  ISSUE_CODE_DUPLICATE_PORT_ID = 19;
+  ISSUE_CODE_UNBOUND_CONTAINER_FLOW = 20;
+  ISSUE_CODE_DANGLING_PORT_FLOW = 21;
+  ISSUE_CODE_MISSING_ENCLOSING_BOUNDARY = 22;
+  ISSUE_CODE_ENTITY_ID_COLLISION = 23;
+}
+
+message GraphIssue {
+  IssueCode code = 1;
+  string diagram_id = 2;
+  string entity_id = 3;
+  string message = 4;
+}
+
+message GraphIssueList {
+  repeated GraphIssue issues = 1;
+}
+
+enum Severity {
+  SEVERITY_UNSPECIFIED = 0;
+  SEVERITY_INFO = 1;
+  SEVERITY_WARNING = 2;
+  SEVERITY_ERROR = 3;
+  SEVERITY_CRITICAL = 4;
+}
+
+enum PastaStage {
+  PASTA_STAGE_UNSPECIFIED = 0;
+  PASTA_STAGE_DEFINE_OBJECTIVES = 1;
+  PASTA_STAGE_DEFINE_TECHNICAL_SCOPE = 2;
+  PASTA_STAGE_APPLICATION_DECOMPOSITION = 3;
+  PASTA_STAGE_THREAT_ANALYSIS = 4;
+  PASTA_STAGE_WEAKNESS_ANALYSIS = 5;
+  PASTA_STAGE_ATTACK_MODELING = 6;
+  PASTA_STAGE_RISK_IMPACT_ANALYSIS = 7;
+}
+
+enum StrideCategory {
+  STRIDE_CATEGORY_UNSPECIFIED = 0;
+  STRIDE_CATEGORY_SPOOFING = 1;
+  STRIDE_CATEGORY_TAMPERING = 2;
+  STRIDE_CATEGORY_REPUDIATION = 3;
+  STRIDE_CATEGORY_INFORMATION_DISCLOSURE = 4;
+  STRIDE_CATEGORY_DENIAL_OF_SERVICE = 5;
+  STRIDE_CATEGORY_ELEVATION_OF_PRIVILEGE = 6;
+}
+
+enum LinddunCategory {
+  LINDDUN_CATEGORY_UNSPECIFIED = 0;
+  LINDDUN_CATEGORY_LINKING = 1;
+  LINDDUN_CATEGORY_IDENTIFYING = 2;
+  LINDDUN_CATEGORY_NON_REPUDIATION = 3;
+  LINDDUN_CATEGORY_DETECTING = 4;
+  LINDDUN_CATEGORY_DATA_DISCLOSURE = 5;
+  LINDDUN_CATEGORY_UNAWARENESS_UNINTERVENABILITY = 6;
+  LINDDUN_CATEGORY_NON_COMPLIANCE = 7;
+}
+
+// Application Axis (A): developer-facing & threat-engineering metadata.
+message ApplicationMeta {
+  repeated StrideCategory stride = 1;
+  repeated string png_personas = 2;
+  repeated string cwe = 3;
+  repeated string mitre_attack = 4;
+  repeated string capec = 5;
+  string remediation = 6;
+}
+
+// Privacy Axis (B): LINDDUN & data-protection metadata.
+message PrivacyMeta {
+  repeated LinddunCategory linddun = 1;
+  repeated string jurisdictions = 2;
+  string ttl_impact = 3;
+}
+
+// Governance & Risk Axis (C): Continuous PASTA spine metadata.
+message GovernanceRiskMeta {
+  PastaStage pasta_stage = 1;
+  string domain = 2;
+  repeated string objectives = 3;
+}
+
+// Compliance Axis (D): government regulations & industry standards.
+message ComplianceMeta {
+  repeated string controls = 1;
+}
+
+// Optional four-axis metadata emitted by Rego rules or overlaid via RuleMetadataCatalog.
+message ViolationMetadata {
+  ApplicationMeta application = 1;
+  PrivacyMeta privacy = 2;
+  GovernanceRiskMeta governance_risk = 3;
+  ComplianceMeta compliance = 4;
+  map<string, string> tags = 5;
+}
+
+message RuleMetadataCatalog {
+  map<string, ViolationMetadata> rules = 1;
+}
+
+message PolicyViolation {
+  string rule_id = 1;
+  string package = 2;
+  string diagram_id = 3;
+  string entity_id = 4;
+  Severity severity = 5;
+  string message = 6;
+  string fingerprint = 7;
+  ViolationMetadata metadata = 8;
+  repeated string related_entity_ids = 9;
+  repeated string crossed_boundary_ids = 10;
+}
+
+message PolicyViolationList {
+  repeated PolicyViolation violations = 1;
+}
+
+message PolicyMap {
+  map<string, string> policies = 1;
+}
+
+message CompilePoliciesRequest {
+  bool include_builtins = 1;
+  map<string, string> extra_policies = 2;
+  RuleMetadataCatalog metadata_catalog = 3;
+}
+
+message EvaluateModelRequest {
+  model.Model model = 1;
+  bool include_builtins = 2;
+  map<string, string> extra_policies = 3;
+  RuleMetadataCatalog metadata_catalog = 4;
+}
+
+message EvaluateDiagramRequest {
+  model.Diagram diagram = 1;
+  bool include_builtins = 2;
+  map<string, string> extra_policies = 3;
+  RuleMetadataCatalog metadata_catalog = 4;
+}
+
+message PropagateClassificationsResponse {
+  map<string, model.Classification> node_classifications = 1;
+}
+
+message DiagramClassifications {
+  map<string, model.Classification> node_classifications = 1;
+}
+
+message PropagateModelClassificationsResponse {
+  map<string, DiagramClassifications> diagrams = 1;
+}
+
+message AuditModelResponse {
+  repeated GraphIssue issues = 1;
+  repeated PolicyViolation violations = 2;
+}

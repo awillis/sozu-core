@@ -2,15 +2,85 @@ syntax = "proto3";
 
 package model;
 
-// Canonical Protocol Buffers schema for domain models.
-// DataClassification is encoded as a 32-bit packed bitfield (uint32):
-//   bits 0..2   : sensitivity (0..5)
-//   bits 3..4   : integrity   (0..3)
-//   bits 5..6   : impact      (0..3)
-//   bits 7..9   : origin      (0..5)
-//   bits 10..17 : caveats     (8-bit bitmask)
-//   bits 18..20 : tlp         (0..4)
-//   bits 21..23 : ttl         (0..7)
+// Canonical Protocol Buffers schema for Sozu domain models (v2).
+// Legacy uint32 classification fields (v0.1) are retained only as deprecated
+// migration tags and never reuse deleted tag numbers.
+
+enum Sensitivity {
+  SENSITIVITY_UNSPECIFIED = 0;
+  SENSITIVITY_UNCLASSIFIED = 1;
+  SENSITIVITY_INTERNAL = 2;
+  SENSITIVITY_CONFIDENTIAL = 3;
+  SENSITIVITY_RESTRICTED = 4;
+  SENSITIVITY_COMPARTMENTED = 5;
+  SENSITIVITY_TOP_SECRET = 6;
+}
+
+enum Integrity {
+  INTEGRITY_UNSPECIFIED = 0;
+  INTEGRITY_UNVERIFIED = 1;
+  INTEGRITY_TRANSPORT_VERIFIED = 2;
+  INTEGRITY_SIGNED_IMMUTABLE = 3;
+  INTEGRITY_HARDWARE_SEALED = 4;
+}
+
+enum Impact {
+  IMPACT_UNSPECIFIED = 0;
+  IMPACT_NONE = 1;
+  IMPACT_LOW = 2;
+  IMPACT_MODERATE = 3;
+  IMPACT_HIGH = 4;
+}
+
+enum Origin {
+  ORIGIN_UNSPECIFIED = 0;
+  ORIGIN_UNTRUSTED_EXTERNAL = 1;
+  ORIGIN_THIRD_PARTY_EXTERNAL = 2;
+  ORIGIN_INTERNAL_USER = 3;
+  ORIGIN_INTERNAL_SERVICE = 4;
+  ORIGIN_CONTROL_PLANE = 5;
+  ORIGIN_HARDWARE_ATTESTED = 6;
+}
+
+enum Tlp {
+  TLP_UNSPECIFIED = 0;
+  TLP_CLEAR = 1;
+  TLP_GREEN = 2;
+  TLP_AMBER = 3;
+  TLP_AMBER_STRICT = 4;
+  TLP_RED = 5;
+}
+
+enum Ttl {
+  TTL_UNSPECIFIED = 0;
+  TTL_EPHEMERAL = 1;
+  TTL_SHORT_SESSION = 2;
+  TTL_OPERATIONAL = 3;
+  TTL_MEDIUM_TERM = 4;
+  TTL_MULTI_YEAR = 5;
+  TTL_PERPETUAL = 6;
+  TTL_HISTORICAL = 7;
+  TTL_UNKNOWN = 8;
+}
+
+message Classification {
+  Sensitivity sensitivity = 1;
+  Integrity integrity = 2;
+  Impact impact = 3;
+  Origin origin = 4;
+  Tlp tlp = 5;
+  Ttl ttl = 6;
+  repeated string caveats = 7;
+  repeated string jurisdictions = 8;
+}
+
+enum EntityProvenance {
+  ENTITY_PROVENANCE_UNSPECIFIED = 0;
+  ENTITY_PROVENANCE_MANUAL = 1;
+  ENTITY_PROVENANCE_IAC_EXTRACTED = 2;
+  ENTITY_PROVENANCE_AI_PROPOSED = 3;
+  ENTITY_PROVENANCE_HUMAN_VERIFIED = 4;
+}
 
 enum NodeType {
   NODE_TYPE_UNSPECIFIED = 0;
@@ -62,16 +132,36 @@ enum RuleType {
   RULE_TYPE_BOUNDARY = 5;
 }
 
+enum PortDirection {
+  PORT_DIRECTION_UNSPECIFIED = 0;
+  PORT_DIRECTION_INGRESS = 1;
+  PORT_DIRECTION_EGRESS = 2;
+  PORT_DIRECTION_BIDIRECTIONAL = 3;
+}
+
+message DiagramPort {
+  string id = 1;
+  string name = 2;
+  PortDirection direction = 3;
+  string internal_node_id = 4;
+}
+
+message ContainerPortBinding {
+  string container_port_id = 1;
+  string parent_flow_id = 2;
+}
+
 message FlowCategory {
   int32 value = 1;
   string label = 2;
 }
 
 message NodeAttributes {
-  uint32 classification = 1;
+  uint32 legacy_classification = 1 [deprecated = true];
   repeated string authorized_users = 2;
   string description = 3;
   map<string, string> custom = 4;
+  Classification classification = 5;
 }
 
 message Node {
@@ -80,16 +170,20 @@ message Node {
   NodeType node_type = 3;
   NodeAttributes attributes = 4;
   string other_node_type = 5;
+  EntityProvenance provenance = 6;
+  repeated string external_resource_ids = 7;
+  repeated string boundary_ids = 8;
 }
 
 message FlowAttributes {
   Direction direction = 1;
   bool auth_required = 2;
   repeated string authorized_users = 3;
-  uint32 classification = 4;
+  uint32 legacy_classification = 4 [deprecated = true];
   repeated FlowCategory categories = 5;
   string description = 6;
   map<string, string> custom = 7;
+  Classification classification = 8;
 }
 
 message Flow {
@@ -99,12 +193,15 @@ message Flow {
   string source = 4;
   string target = 5;
   FlowAttributes attributes = 6;
+  EntityProvenance provenance = 7;
+  repeated string external_resource_ids = 8;
 }
 
 message BoundaryAttributes {
-  uint32 classification = 1;
+  uint32 legacy_classification = 1 [deprecated = true];
   string description = 2;
   map<string, string> custom = 3;
+  Classification classification = 4;
 }
 
 message Boundary {
@@ -112,6 +209,9 @@ message Boundary {
   string name = 2;
   BoundaryType boundary_type = 3;
   BoundaryAttributes attributes = 4;
+  string parent_boundary_id = 5;
+  EntityProvenance provenance = 6;
+  repeated string external_resource_ids = 7;
 }
 
 message ContainerStencil {
@@ -119,18 +219,24 @@ message ContainerStencil {
   string name = 2;
   string description = 3;
   string target_diagram_id = 4;
-  uint32 classification = 5;
+  uint32 legacy_classification = 5 [deprecated = true];
   map<string, string> custom = 6;
+  Classification classification = 7;
+  EntityProvenance provenance = 8;
+  repeated string external_resource_ids = 9;
+  repeated ContainerPortBinding port_bindings = 10;
+  repeated string boundary_ids = 11;
 }
 
 message GovernanceRule {
   RuleType rule_type = 1;
   string policy = 2;
   oneof target {
-    uint32 node_classification = 3;
+    uint32 legacy_node_classification = 3 [deprecated = true];
     FlowType flow_type = 4;
     int32 flow_category = 5;
     BoundaryType boundary_type = 6;
+    Classification node_classification = 7;
   }
 }
 
@@ -143,7 +249,7 @@ message Diagram {
   string id = 1;
   string name = 2;
   string description = 3;
-  uint32 classification = 4;
+  uint32 legacy_classification = 4 [deprecated = true];
   repeated Node nodes = 5;
   repeated Flow flows = 6;
   repeated Boundary boundaries = 7;
@@ -151,16 +257,19 @@ message Diagram {
   map<string, string> policies = 9;
   repeated Governance governance = 10;
   map<string, string> custom = 11;
+  Classification classification = 12;
+  repeated DiagramPort ports = 13;
 }
 
 message Model {
   string id = 1;
   string name = 2;
   string description = 3;
-  uint32 classification = 4;
+  uint32 legacy_classification = 4 [deprecated = true];
   repeated Diagram diagrams = 5;
   map<string, string> entry_points = 6;
   map<string, string> policies = 7;
+  Classification classification = 8;
 }
 
 message Template {

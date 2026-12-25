@@ -3,7 +3,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::core::classification::DataClassification;
+use crate::core::classification::{Classification, EntityProvenance};
 
 /// A node represents a system component in the diagram.
 /// Nodes are the entities that produce, consume, or transform data.
@@ -14,6 +14,14 @@ pub struct Node {
     pub node_type: NodeType,
     #[serde(default)]
     pub attributes: NodeAttributes,
+    #[serde(default)]
+    pub provenance: EntityProvenance,
+    /// Canonical upstream IaC / cloud resource addresses folded into this node.
+    #[serde(default)]
+    pub external_resource_ids: Vec<String>,
+    /// Directly enclosing security boundary IDs within the same diagram.
+    #[serde(default)]
+    pub boundary_ids: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -51,7 +59,7 @@ impl fmt::Display for NodeType {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NodeAttributes {
     #[serde(default)]
-    pub classification: DataClassification,
+    pub classification: Classification,
     #[serde(default)]
     pub authorized_users: Vec<String>,
     #[serde(default)]
@@ -67,16 +75,41 @@ impl Node {
             name: name.into(),
             node_type,
             attributes: NodeAttributes::default(),
+            provenance: EntityProvenance::Unspecified,
+            external_resource_ids: Vec::new(),
+            boundary_ids: Vec::new(),
         }
     }
 
-    pub fn with_classification(mut self, classification: DataClassification) -> Self {
+    pub fn with_classification(mut self, classification: Classification) -> Self {
         self.attributes.classification = classification;
         self
     }
 
     pub fn with_description(mut self, description: impl Into<String>) -> Self {
         self.attributes.description = description.into();
+        self
+    }
+
+    pub fn with_provenance(mut self, provenance: EntityProvenance) -> Self {
+        self.provenance = provenance;
+        self
+    }
+
+    pub fn with_external_resource_id(mut self, resource_id: impl Into<String>) -> Self {
+        let id = resource_id.into();
+        if !id.is_empty() && !self.external_resource_ids.contains(&id) {
+            self.external_resource_ids.push(id);
+        }
+        self
+    }
+
+    pub fn with_boundary_id(mut self, boundary_id: impl Into<String>) -> Self {
+        let id = boundary_id.into();
+        if !id.is_empty() && !self.boundary_ids.contains(&id) {
+            self.boundary_ids.push(id);
+            self.boundary_ids.sort();
+        }
         self
     }
 

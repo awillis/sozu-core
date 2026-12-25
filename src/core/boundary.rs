@@ -3,10 +3,10 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::core::classification::DataClassification;
+use crate::core::classification::{Classification, EntityProvenance};
 
-/// A boundary represents a security boundary in the diagram.
-/// Boundaries can be between nodes (cross-boundary flow) or around nodes (perimeter).
+/// A boundary represents a security trust/scope boundary in the diagram.
+/// Boundaries form a strict containment tree via `parent_boundary_id`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Boundary {
     pub id: String,
@@ -14,14 +14,21 @@ pub struct Boundary {
     pub boundary_type: BoundaryType,
     #[serde(default)]
     pub attributes: BoundaryAttributes,
+    /// Optional enclosing parent boundary ID within the same diagram (`""` when root).
+    #[serde(default)]
+    pub parent_boundary_id: String,
+    #[serde(default)]
+    pub provenance: EntityProvenance,
+    #[serde(default)]
+    pub external_resource_ids: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BoundaryType {
-    CrossBoundary, // Between two nodes
-    Perimeter,     // Around a node or group of nodes
-    External,      // External boundary (internet, cloud edge)
+    CrossBoundary,
+    Perimeter,
+    External,
 }
 
 impl fmt::Display for BoundaryType {
@@ -37,7 +44,7 @@ impl fmt::Display for BoundaryType {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BoundaryAttributes {
     #[serde(default)]
-    pub classification: DataClassification,
+    pub classification: Classification,
     #[serde(default)]
     pub description: String,
     #[serde(default)]
@@ -55,6 +62,9 @@ impl Boundary {
             name: name.into(),
             boundary_type,
             attributes: BoundaryAttributes::default(),
+            parent_boundary_id: String::new(),
+            provenance: EntityProvenance::Unspecified,
+            external_resource_ids: Vec::new(),
         }
     }
 
@@ -70,13 +80,31 @@ impl Boundary {
         Self::new(id, name, BoundaryType::External)
     }
 
-    pub fn with_classification(mut self, classification: DataClassification) -> Self {
+    pub fn with_classification(mut self, classification: Classification) -> Self {
         self.attributes.classification = classification;
         self
     }
 
     pub fn with_description(mut self, description: impl Into<String>) -> Self {
         self.attributes.description = description.into();
+        self
+    }
+
+    pub fn with_parent_boundary(mut self, parent_boundary_id: impl Into<String>) -> Self {
+        self.parent_boundary_id = parent_boundary_id.into();
+        self
+    }
+
+    pub fn with_provenance(mut self, provenance: EntityProvenance) -> Self {
+        self.provenance = provenance;
+        self
+    }
+
+    pub fn with_external_resource_id(mut self, resource_id: impl Into<String>) -> Self {
+        let id = resource_id.into();
+        if !id.is_empty() && !self.external_resource_ids.contains(&id) {
+            self.external_resource_ids.push(id);
+        }
         self
     }
 }

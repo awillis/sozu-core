@@ -3,10 +3,10 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::core::classification::DataClassification;
+use crate::core::classification::{Classification, EntityProvenance};
 
 /// Qualitative category tag attached to a flow for Rego policy evaluation.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct FlowCategory {
     pub value: i32,
     pub label: String,
@@ -21,8 +21,7 @@ impl FlowCategory {
     }
 }
 
-/// A flow describes a communication path between two nodes.
-/// If data is bidirectional, two separate flows may be instantiated or `Direction::Bidirectional` used.
+/// A flow describes a communication path between two endpoints (`Node` or `ContainerStencil`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Flow {
     pub id: String,
@@ -32,6 +31,10 @@ pub struct Flow {
     pub target: String,
     #[serde(default)]
     pub attributes: FlowAttributes,
+    #[serde(default)]
+    pub provenance: EntityProvenance,
+    #[serde(default)]
+    pub external_resource_ids: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -59,7 +62,7 @@ pub struct FlowAttributes {
     #[serde(default)]
     pub authorized_users: Vec<String>,
     #[serde(default)]
-    pub classification: DataClassification,
+    pub classification: Classification,
     #[serde(default)]
     pub categories: Vec<FlowCategory>,
     #[serde(default)]
@@ -102,6 +105,8 @@ impl Flow {
             source: source.into(),
             target: target.into(),
             attributes: FlowAttributes::default(),
+            provenance: EntityProvenance::Unspecified,
+            external_resource_ids: Vec::new(),
         }
     }
 
@@ -123,7 +128,7 @@ impl Flow {
         Self::new(id, name, FlowType::Control, source, target)
     }
 
-    pub fn with_classification(mut self, classification: DataClassification) -> Self {
+    pub fn with_classification(mut self, classification: Classification) -> Self {
         self.attributes.classification = classification;
         self
     }
@@ -135,6 +140,19 @@ impl Flow {
 
     pub fn with_auth_required(mut self, auth_required: bool) -> Self {
         self.attributes.auth_required = auth_required;
+        self
+    }
+
+    pub fn with_provenance(mut self, provenance: EntityProvenance) -> Self {
+        self.provenance = provenance;
+        self
+    }
+
+    pub fn with_external_resource_id(mut self, resource_id: impl Into<String>) -> Self {
+        let id = resource_id.into();
+        if !id.is_empty() && !self.external_resource_ids.contains(&id) {
+            self.external_resource_ids.push(id);
+        }
         self
     }
 }

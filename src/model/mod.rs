@@ -1,18 +1,126 @@
 pub mod template;
 
 use std::collections::BTreeMap;
+use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
 use crate::core::boundary::Boundary;
-use crate::core::classification::DataClassification;
+use crate::core::classification::{Classification, EntityProvenance};
 use crate::core::flow::Flow;
 use crate::core::governance::Governance;
 use crate::core::node::Node;
 
 pub use template::Template;
 
-/// Container stencils connect diagrams together, forming the DAG structure.
+/// Direction of an exposed cross-diagram port on a child `Diagram`.
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+#[repr(u8)]
+pub enum PortDirection {
+    #[default]
+    Unspecified = 0,
+    Ingress = 1,
+    Egress = 2,
+    Bidirectional = 3,
+}
+
+impl PortDirection {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Unspecified => "unspecified",
+            Self::Ingress => "ingress",
+            Self::Egress => "egress",
+            Self::Bidirectional => "bidirectional",
+        }
+    }
+
+    pub const fn allows_ingress(self) -> bool {
+        matches!(self, Self::Ingress | Self::Bidirectional)
+    }
+
+    pub const fn allows_egress(self) -> bool {
+        matches!(self, Self::Egress | Self::Bidirectional)
+    }
+}
+
+impl fmt::Display for PortDirection {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// Exposed entry/exit port on a `Diagram` bound to an internal `Node`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DiagramPort {
+    pub id: String,
+    pub name: String,
+    pub direction: PortDirection,
+    pub internal_node_id: String,
+}
+
+impl DiagramPort {
+    pub fn new(
+        id: impl Into<String>,
+        name: impl Into<String>,
+        direction: PortDirection,
+        internal_node_id: impl Into<String>,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            name: name.into(),
+            direction,
+            internal_node_id: internal_node_id.into(),
+        }
+    }
+
+    pub fn ingress(
+        id: impl Into<String>,
+        name: impl Into<String>,
+        internal_node_id: impl Into<String>,
+    ) -> Self {
+        Self::new(id, name, PortDirection::Ingress, internal_node_id)
+    }
+
+    pub fn egress(
+        id: impl Into<String>,
+        name: impl Into<String>,
+        internal_node_id: impl Into<String>,
+    ) -> Self {
+        Self::new(id, name, PortDirection::Egress, internal_node_id)
+    }
+
+    pub fn bidirectional(
+        id: impl Into<String>,
+        name: impl Into<String>,
+        internal_node_id: impl Into<String>,
+    ) -> Self {
+        Self::new(id, name, PortDirection::Bidirectional, internal_node_id)
+    }
+}
+
+/// Binds a parent-diagram `Flow` touching a `ContainerStencil` to a `DiagramPort` in `target_diagram_id`.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct ContainerPortBinding {
+    pub container_port_id: String,
+    pub parent_flow_id: String,
+}
+
+impl ContainerPortBinding {
+    pub fn new(
+        container_port_id: impl Into<String>,
+        parent_flow_id: impl Into<String>,
+    ) -> Self {
+        Self {
+            container_port_id: container_port_id.into(),
+            parent_flow_id: parent_flow_id.into(),
+        }
+    }
+}
+
+/// Container stencils connect diagrams together, forming the hierarchical DAG structure.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ContainerStencil {
     pub id: String,
@@ -21,9 +129,17 @@ pub struct ContainerStencil {
     pub description: String,
     pub target_diagram_id: String,
     #[serde(default)]
-    pub classification: DataClassification,
+    pub classification: Classification,
     #[serde(default)]
     pub custom: BTreeMap<String, String>,
+    #[serde(default)]
+    pub provenance: EntityProvenance,
+    #[serde(default)]
+    pub external_resource_ids: Vec<String>,
+    #[serde(default)]
+    pub port_bindings: Vec<ContainerPortBinding>,
+    #[serde(default)]
+    pub boundary_ids: Vec<String>,
 }
 
 impl ContainerStencil {
@@ -37,9 +153,50 @@ impl ContainerStencil {
             name: name.into(),
             description: String::new(),
             target_diagram_id: target_diagram_id.into(),
-            classification: DataClassification::ZERO,
+            classification: Classification::ZERO,
             custom: BTreeMap::new(),
+            provenance: EntityProvenance::Unspecified,
+            external_resource_ids: Vec::new(),
+            port_bindings: Vec::new(),
+            boundary_ids: Vec::new(),
         }
+    }
+
+    pub fn with_classification(mut self, classification: Classification) -> Self {
+        self.classification = classification;
+        self
+    }
+
+    pub fn with_provenance(mut self, provenance: EntityProvenance) -> Self {
+        self.provenance = provenance;
+        self
+    }
+
+    pub fn with_port_binding(
+        mut self,
+        container_port_id: impl Into<String>,
+        parent_flow_id: impl Into<String>,
+    ) -> Self {
+        self.port_bindings
+            .push(ContainerPortBinding::new(container_port_id, parent_flow_id));
+        self
+    }
+
+    pub fn with_boundary_id(mut self, boundary_id: impl Into<String>) -> Self {
+        let id = boundary_id.into();
+        if !id.is_empty() && !self.boundary_ids.contains(&id) {
+            self.boundary_ids.push(id);
+            self.boundary_ids.sort();
+        }
+        self
+    }
+
+    pub fn with_external_resource_id(mut self, resource_id: impl Into<String>) -> Self {
+        let id = resource_id.into();
+        if !id.is_empty() && !self.external_resource_ids.contains(&id) {
+            self.external_resource_ids.push(id);
+        }
+        self
     }
 }
 
@@ -53,7 +210,7 @@ pub enum StencilObject {
 }
 
 /// A diagram represents a single view or perspective of the model.
-/// Diagrams are connected via container stencils forming a DAG.
+/// Diagrams are connected via container stencils and ports forming a DAG.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Diagram {
     pub id: String,
@@ -61,16 +218,19 @@ pub struct Diagram {
     #[serde(default)]
     pub description: String,
     #[serde(default)]
-    pub classification: DataClassification,
+    pub classification: Classification,
     #[serde(default)]
     pub nodes: Vec<Node>,
     #[serde(default)]
     pub flows: Vec<Flow>,
     #[serde(default)]
     pub boundaries: Vec<Boundary>,
-    /// Container stencils that link this diagram to others.
+    /// Container stencils that link this diagram to child diagrams.
     #[serde(default)]
     pub container_stencils: Vec<ContainerStencil>,
+    /// Exposed cross-diagram entry/exit ports bound to internal nodes.
+    #[serde(default)]
+    pub ports: Vec<DiagramPort>,
     /// Rego policies associated with this diagram (`policy_id -> rego source`).
     #[serde(default)]
     pub policies: BTreeMap<String, String>,
@@ -87,11 +247,12 @@ impl Diagram {
             id: id.into(),
             name: name.into(),
             description: String::new(),
-            classification: DataClassification::ZERO,
+            classification: Classification::ZERO,
             nodes: Vec::new(),
             flows: Vec::new(),
             boundaries: Vec::new(),
             container_stencils: Vec::new(),
+            ports: Vec::new(),
             policies: BTreeMap::new(),
             governance: Vec::new(),
             custom: BTreeMap::new(),
@@ -108,6 +269,10 @@ impl Diagram {
 
     pub fn add_boundary(&mut self, boundary: Boundary) {
         self.boundaries.push(boundary);
+    }
+
+    pub fn add_port(&mut self, port: DiagramPort) {
+        self.ports.push(port);
     }
 
     pub fn add_stencil_object(&mut self, obj: StencilObject) {
@@ -142,6 +307,14 @@ impl Diagram {
         self.nodes.iter().find(|n| n.id == id)
     }
 
+    pub fn container_by_id(&self, id: &str) -> Option<&ContainerStencil> {
+        self.container_stencils.iter().find(|c| c.id == id)
+    }
+
+    pub fn port_by_id(&self, id: &str) -> Option<&DiagramPort> {
+        self.ports.iter().find(|p| p.id == id)
+    }
+
     pub fn flow_by_id(&self, id: &str) -> Option<&Flow> {
         self.flows.iter().find(|f| f.id == id)
     }
@@ -168,7 +341,7 @@ pub struct Model {
     #[serde(default)]
     pub description: String,
     #[serde(default)]
-    pub classification: DataClassification,
+    pub classification: Classification,
     /// All diagrams in the model keyed by diagram ID.
     #[serde(default)]
     pub diagrams: BTreeMap<String, Diagram>,
@@ -186,7 +359,7 @@ impl Model {
             id: id.into(),
             name: name.into(),
             description: String::new(),
-            classification: DataClassification::ZERO,
+            classification: Classification::ZERO,
             diagrams: BTreeMap::new(),
             entry_points: BTreeMap::new(),
             policies: BTreeMap::new(),

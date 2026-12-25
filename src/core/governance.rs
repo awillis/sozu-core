@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::level::Level;
 use crate::core::boundary::BoundaryType;
-use crate::core::classification::DataClassification;
+use crate::core::classification::Classification;
 use crate::core::flow::FlowType;
 
 /// Governance defines the policy rules that apply to stencil objects.
@@ -33,7 +33,7 @@ pub enum RuleType {
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RuleTarget {
-    Node(DataClassification),
+    Node(Classification),
     Flow(FlowType),
     FlowCategory(i32),
     Boundary(BoundaryType),

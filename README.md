@@ -1,12 +1,12 @@
 # sozu-core
 
-Core domain model, 32-bit `DataClassification` vector, Protocol Buffers wire serialization, DAG/integrity validation, embedded Rego v1 policy evaluation, and cross-platform FFI/WASM bridges.
+Core domain model, structured bounded join-semilattice `Classification`, Protocol Buffers & canonical `textproto` serialization, DAG/boundary/port integrity validation, embedded Rego v1 policy evaluation, and cross-platform Protobuf-first FFI/WASM bridges.
 
 **License:** `LGPL-3.0-only` (see [LICENSE](LICENSE))
 
 ## Scope
 
-This library performs **state-based auditing** on immutable model and diagram snapshots. Presentation coordinates, UI locking, persistence adapters, and delta/preflight workflows live in downstream consumers.
+This library performs **state-based auditing** on immutable model and diagram snapshots. Presentation coordinates, UI locking, and external persistence adapters live in downstream consumers.
 
 ## Workspace Layout
 
@@ -18,35 +18,31 @@ This library performs **state-based auditing** on immutable model and diagram sn
 │   ├── classification_security.rego
 │   └── connection_integrity.rego
 ├── src/
-│   ├── core/                   # Domain primitives: DataClassification, Node, Flow, Boundary, Governance, Level
+│   ├── core/                   # Classification, EntityProvenance, Node, Flow, Boundary, Governance, findings
 │   ├── domain/                 # Shared domain re-exports
-│   ├── model/                  # Model, Diagram, ContainerStencil, StencilObject, Template, canonical model.proto
-│   ├── proto/                  # Tag-matched prost wire codecs (no external protoc dependency)
-│   ├── graph/                  # DAG cycle detection, topological sort, integrity checks, HWM propagation
+│   ├── model/                  # Model, Diagram, ContainerStencil, DiagramPort, model.proto, engine.proto
+│   ├── proto/                  # Tag-matched prost wire codecs + zero-protoc canonical textproto codec
+│   ├── graph/                  # DAG cycle detection, boundary trees, port continuity, BFS reachability, HWM propagation
 │   ├── policy/                 # Embedded Rego v1 engine (regorus, feature-gated behind `policy`)
-│   ├── facade.rs               # Coarse-grained JSON/Protobuf entry points shared by FFI & WASM
+│   ├── facade.rs               # Coarse-grained Protobuf (`*_pb`) & textproto entry points shared by FFI & WASM
 │   └── lib.rs
 └── crates/
-    ├── ffi/                    # Panic-safe C-ABI bridge (`sozu-ffi`, cdylib/staticlib/rlib) + include/core_ffi.h
-    └── wasm/                   # wasm-bindgen bridge (`sozu-wasm`) for Web Workers and Flutter Web
+    ├── ffi/                    # Panic-safe C-ABI bridge (`sozu-ffi`) + include/sozu_ffi.h (`core_ffi.h` compat)
+    └── wasm/                   # wasm-bindgen bridge (`sozu-wasm`) for Web Workers and Web runtimes
 ```
 
 ## Key Features
 
-- **32-bit `DataClassification` Vector:** Packs sensitivity (bits 0–2), integrity (3–4), impact (5–6), origin/provenance (7–9), 8 caveat flags (10–17), TLP (18–20), and TTL (21–23) into a single `u32` with `const fn` High-Water-Mark `merge()` semantics and JSON decoding for Rego and cross-language consumers.
-- **Canonical Domain Model & `FlowCategory`:** `Model`, `Diagram`, `Node`, `Flow` (supporting `Vec<FlowCategory>` labels), `Boundary`, `ContainerStencil`, `Governance`, `Level`, and `Template`.
-- **Protocol Buffers Serialization (`src/proto/`):** Tag-matched `prost` codecs matching `src/model/model.proto` for lossless `Model`, `Diagram`, and `Template` encoding/decoding without requiring `protoc` at build time.
-- **DAG & Structural Integrity (`src/graph/`):**
-  - 3-color DFS cycle detection (`validate_dag`) and `topological_order` across linked `ContainerStencil`s and `entry_points`.
-  - Per-diagram integrity validation (`validate_diagram_integrity` / `validate_model`) detecting duplicate IDs, missing/dangling flow endpoints, and `SelfLoopFlow`.
-  - Fixed-point HWM classification propagation (`propagate_classifications`) guaranteed to terminate even on intra-diagram flow cycles.
-- **Embedded Rego v1 Policy Engine (`src/policy/`, feature `policy`):** Powered by `regorus` (`no_std`-compatible features) with canonical input projection and three bundled starter policies (`package policies.*`):
-  - `connection_integrity.rego` — missing/dangling flow endpoints
-  - `classification_security.rego` — unauthenticated sensitive or regulated-caveat flows
-  - `boundary_integrity.rego` — empty perimeter boundaries and unauthenticated external flows
+- **Structured `Classification` Join-Semilattice:** Human-readable dimensions (`Sensitivity`, `Integrity`, `Impact`, `Origin`, `Tlp`, `Ttl` including `Unknown`), `Unspecified = 0` identity semantics, and deterministic `BTreeSet` union over normalized `caveats` and `jurisdictions` slugs (with automatic migration from legacy v0.1 `uint32` wire fields).
+- **Canonical Domain Model, Provenance & Cross-Diagram Ports:** `Model`, `Diagram`, `Node`, `Flow` (`Vec<FlowCategory>`), single-source `Boundary` trees (`parent_boundary_id` + `Node.boundary_ids`), `ContainerStencil` flow endpoints, `DiagramPort` / `ContainerPortBinding`, `EntityProvenance`, and plural `external_resource_ids`.
+- **Protocol Buffers & Canonical `textproto` (`src/proto/`):** Tag-matched `prost` codecs for `model.proto` and `engine.proto`, plus a self-contained Google Protobuf TextFormat (`textproto`) parser and canonical deterministic formatter (`src/proto/textproto.rs`) requiring zero external `protoc` binary at build time.
+- **DAG, Boundary & Cross-Diagram Port Validation (`src/graph/`):**
+  - 3-color DFS cycle detection (`validate_dag`) and `topological_order`.
+  - Boundary containment tree validation, `ContainerStencil` flow endpoint checks, cross-diagram port direction validation, standard BFS reachability, and model-wide fixed-point HWM classification propagation (`propagate_model_classifications`).
+- **Embedded Rego v1 Policy Engine (`src/policy/`, feature `policy`):** Powered by `regorus` (`no_std`-compatible features) with graph-level `PolicyInput` / `ModelPolicyInput` (`deny` and `deny_model`), four-axis `ViolationMetadata` + declarative `RuleMetadataCatalog` overlays, reusable `CompiledPolicyEngine`, canonical FIPS 180-4 SHA-256 `PolicyViolation.fingerprint`, and three bundled starter policies (`package policies.*`).
 - **Cross-Platform Bridges:**
-  - **`crates/ffi` (`sozu-ffi`):** Exposes classification helpers, graph/model validation, HWM propagation, Rego evaluation, and Protobuf encode/decode over C ABI (`include/core_ffi.h`, `core_*` symbols) for Dart/Flutter (`dart:ffi`), C/C++, and Python.
-  - **`crates/wasm` (`sozu-wasm`):** Exposes the same facade via `wasm-bindgen` for browser Web Workers and Flutter Web.
+  - **`crates/ffi` (`sozu-ffi`):** Panic-safe `core_*` C-ABI (`crates/ffi/include/sozu_ffi.h`, `core_abi_version() == 2`) with binary Protobuf (`*_pb`), reusable `CorePolicyEngine*`, and `textproto` (`*_textproto`) entry points.
+  - **`crates/wasm` (`sozu-wasm`):** Matching `wasm-bindgen` exports.
 
 ## Feature Flags
 
@@ -61,14 +57,12 @@ This library performs **state-based auditing** on immutable model and diagram sn
 cargo test --workspace
 
 # Run core tests without the embedded Rego engine
-cargo test --no-default-features
+cargo test -p sozu-core --no-default-features
 
 # Build the native C-ABI library (libsozu_ffi.so / .dylib / .dll)
 cargo build -p sozu-ffi --release
 
-# Build the WebAssembly package (requires wasm-pack)
-wasm-pack build crates/wasm --target web --release
-
-# Lint
+# Lint with warnings denied across default and minimal feature sets
 cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy -p sozu-core --no-default-features --all-targets -- -D warnings
 ```
