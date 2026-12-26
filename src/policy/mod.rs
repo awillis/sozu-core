@@ -8,12 +8,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use regorus::Engine;
 use thiserror::Error;
 
+use crate::core::classification::normalize_slug;
 pub use crate::core::finding::{
     compute_finding_fingerprint, ApplicationMeta, ComplianceMeta, GovernanceRiskMeta,
     LinddunCategory, PastaStage, PolicyViolation, PrivacyMeta, RuleMetadataCatalog, Severity,
     StrideCategory, ViolationMetadata,
 };
-use crate::core::classification::normalize_slug;
 use crate::graph::{propagate_model_classifications_full, validate_model, GraphIssue};
 use crate::model::{Diagram, Model};
 use crate::policy::input::{ModelPolicyInput, PolicyInput};
@@ -109,8 +109,8 @@ impl CompiledPolicyEngine {
             }
             let n_map = node_eff.get(d_id).unwrap_or(&empty_map);
             let c_map = container_eff.get(d_id).unwrap_or(&empty_map);
-            let input_json = PolicyInput::from_diagram_with_propagated(diagram, n_map, c_map)
-                .to_json()?;
+            let input_json =
+                PolicyInput::from_diagram_with_propagated(diagram, n_map, c_map).to_json()?;
             violations.extend(eval_packages_rule(
                 &mut diag_engine,
                 &diag_packages,
@@ -570,7 +570,10 @@ mod tests {
 
         let engine = PolicyEngine::with_builtins();
         let violations = engine.evaluate_diagram(&d).expect("evaluate clean diagram");
-        assert!(violations.is_empty(), "expected no violations, got {violations:?}");
+        assert!(
+            violations.is_empty(),
+            "expected no violations, got {violations:?}"
+        );
     }
 
     #[test]
@@ -710,7 +713,9 @@ deny contains violation if {
         root.add_node(Node::service("public-log", "Public Log Bucket"));
         root.add_flow(Flow::data("f-in", "Req", "attacker", "pay-c").with_auth_required(true));
         // Unauthenticated egress flow out of child container carrying propagated PCI data!
-        root.add_flow(Flow::data("f-leak", "Dump", "pay-c", "public-log").with_auth_required(false));
+        root.add_flow(
+            Flow::data("f-leak", "Dump", "pay-c", "public-log").with_auth_required(false),
+        );
         root.add_container_stencil(
             ContainerStencil::new("pay-c", "Payments", "child")
                 .with_port_binding("p-in", "f-in")

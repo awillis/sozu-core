@@ -4,363 +4,173 @@ use std::fmt;
 use serde::de::{self, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 
-/// Provenance tracking how an architecture entity was authored or verified.
-#[derive(
-    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
-#[serde(rename_all = "snake_case")]
-#[repr(u8)]
-pub enum EntityProvenance {
-    #[default]
-    Unspecified = 0,
-    Manual = 1,
-    IacExtracted = 2,
-    AiProposed = 3,
-    HumanVerified = 4,
-}
-
-impl EntityProvenance {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Unspecified => "unspecified",
-            Self::Manual => "manual",
-            Self::IacExtracted => "iac_extracted",
-            Self::AiProposed => "ai_proposed",
-            Self::HumanVerified => "human_verified",
+macro_rules! define_repr_u8_enum {
+    (
+        $(#[$meta:meta])*
+        pub enum $Name:ident {
+            #[default]
+            Unspecified = 0 => $unspec_str:literal,
+            $($Variant:ident = $disc:literal => $as_str:literal),+ $(,)?
         }
-    }
-}
-
-impl fmt::Display for EntityProvenance {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
-
-/// Sensitivity / Classification tier (`0 = unspecified` identity element).
-#[derive(
-    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
-#[serde(rename_all = "snake_case")]
-#[repr(u8)]
-pub enum Sensitivity {
-    #[default]
-    Unspecified = 0,
-    Unclassified = 1,
-    Internal = 2,
-    Confidential = 3,
-    Restricted = 4,
-    Compartmented = 5,
-    TopSecret = 6,
-}
-
-impl Sensitivity {
-    pub const fn rank(self) -> u8 {
-        self as u8
-    }
-
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Unspecified => "unspecified",
-            Self::Unclassified => "unclassified",
-            Self::Internal => "internal",
-            Self::Confidential => "confidential",
-            Self::Restricted => "restricted",
-            Self::Compartmented => "compartmented",
-            Self::TopSecret => "top_secret",
+    ) => {
+        $(#[$meta])*
+        #[derive(
+            Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize,
+            Deserialize,
+        )]
+        #[serde(rename_all = "snake_case")]
+        #[repr(u8)]
+        pub enum $Name {
+            #[default]
+            Unspecified = 0,
+            $($Variant = $disc,)+
         }
-    }
 
-    pub const fn merge(self, other: Self) -> Self {
-        match (self, other) {
-            (Self::Unspecified, x) | (x, Self::Unspecified) => x,
-            (a, b) => {
-                if (a as u8) >= (b as u8) {
-                    a
-                } else {
-                    b
+        impl $Name {
+            pub const fn rank(self) -> u8 {
+                self as u8
+            }
+
+            pub const fn as_str(self) -> &'static str {
+                match self {
+                    Self::Unspecified => $unspec_str,
+                    $(Self::$Variant => $as_str,)+
                 }
             }
         }
-    }
-}
 
-/// Integrity & assurance tier (`0 = unspecified` identity; weakest explicit assurance dominates).
-#[derive(
-    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
-#[serde(rename_all = "snake_case")]
-#[repr(u8)]
-pub enum Integrity {
-    #[default]
-    Unspecified = 0,
-    Unverified = 1,
-    TransportVerified = 2,
-    SignedImmutable = 3,
-    HardwareSealed = 4,
-}
-
-impl Integrity {
-    pub const fn rank(self) -> u8 {
-        self as u8
-    }
-
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Unspecified => "unspecified",
-            Self::Unverified => "unverified",
-            Self::TransportVerified => "transport_verified",
-            Self::SignedImmutable => "signed_immutable",
-            Self::HardwareSealed => "hardware_sealed",
-        }
-    }
-
-    pub const fn merge(self, other: Self) -> Self {
-        match (self, other) {
-            (Self::Unspecified, x) | (x, Self::Unspecified) => x,
-            (a, b) => {
-                if (a as u8) <= (b as u8) {
-                    a
-                } else {
-                    b
-                }
+        impl fmt::Display for $Name {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str(self.as_str())
             }
         }
-    }
+    };
 }
 
-/// Availability / business impact tier (`0 = unspecified` identity).
-#[derive(
-    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
-#[serde(rename_all = "snake_case")]
-#[repr(u8)]
-pub enum Impact {
-    #[default]
-    Unspecified = 0,
-    None = 1,
-    Low = 2,
-    Moderate = 3,
-    High = 4,
-}
-
-impl Impact {
-    pub const fn rank(self) -> u8 {
-        self as u8
-    }
-
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Unspecified => "unspecified",
-            Self::None => "none",
-            Self::Low => "low",
-            Self::Moderate => "moderate",
-            Self::High => "high",
-        }
-    }
-
-    pub const fn merge(self, other: Self) -> Self {
-        match (self, other) {
-            (Self::Unspecified, x) | (x, Self::Unspecified) => x,
-            (a, b) => {
-                if (a as u8) >= (b as u8) {
-                    a
-                } else {
-                    b
+macro_rules! impl_lattice_merge {
+    (max: $($Ty:ty),+ $(,)?) => {
+        $(
+            impl $Ty {
+                pub const fn merge(self, other: Self) -> Self {
+                    match (self, other) {
+                        (Self::Unspecified, x) | (x, Self::Unspecified) => x,
+                        (a, b) => if (a as u8) >= (b as u8) { a } else { b },
+                    }
                 }
             }
-        }
-    }
-}
-
-/// Origin / trust provenance tier (`0 = unspecified` identity; least-trusted explicit origin dominates).
-#[derive(
-    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
-#[serde(rename_all = "snake_case")]
-#[repr(u8)]
-pub enum Origin {
-    #[default]
-    Unspecified = 0,
-    UntrustedExternal = 1,
-    ThirdPartyExternal = 2,
-    InternalUser = 3,
-    InternalService = 4,
-    ControlPlane = 5,
-    HardwareAttested = 6,
-}
-
-impl Origin {
-    pub const fn rank(self) -> u8 {
-        self as u8
-    }
-
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Unspecified => "unspecified",
-            Self::UntrustedExternal => "untrusted_external",
-            Self::ThirdPartyExternal => "third_party_external",
-            Self::InternalUser => "internal_user",
-            Self::InternalService => "internal_service",
-            Self::ControlPlane => "control_plane",
-            Self::HardwareAttested => "hardware_attested",
-        }
-    }
-
-    pub const fn merge(self, other: Self) -> Self {
-        match (self, other) {
-            (Self::Unspecified, x) | (x, Self::Unspecified) => x,
-            (a, b) => {
-                if (a as u8) <= (b as u8) {
-                    a
-                } else {
-                    b
+        )+
+    };
+    (min: $($Ty:ty),+ $(,)?) => {
+        $(
+            impl $Ty {
+                pub const fn merge(self, other: Self) -> Self {
+                    match (self, other) {
+                        (Self::Unspecified, x) | (x, Self::Unspecified) => x,
+                        (a, b) => if (a as u8) <= (b as u8) { a } else { b },
+                    }
                 }
             }
-        }
+        )+
+    };
+}
+
+define_repr_u8_enum! {
+    /// Provenance tracking how an architecture entity was authored or verified.
+    pub enum EntityProvenance {
+        #[default]
+        Unspecified = 0 => "unspecified",
+        Manual = 1 => "manual",
+        IacExtracted = 2 => "iac_extracted",
+        AiProposed = 3 => "ai_proposed",
+        HumanVerified = 4 => "human_verified",
     }
 }
 
-/// Well-known regulatory & special handling caveat presets.
-///
-/// Stored on the wire and in `Classification` as normalized lowercase slugs alongside
-/// arbitrary custom organizational caveats (`"gdpr"`, `"sox"`, `"mnpi"`, etc.).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Caveat {
-    Pii,
-    SpiPhi,
-    FinancialPci,
-    AuthSecret,
-    ExportControl,
-    LegalHold,
-    SafetyCritical,
-    AuditEvidence,
-}
-
-impl Caveat {
-    pub const ALL: [Self; 8] = [
-        Self::Pii,
-        Self::SpiPhi,
-        Self::FinancialPci,
-        Self::AuthSecret,
-        Self::ExportControl,
-        Self::LegalHold,
-        Self::SafetyCritical,
-        Self::AuditEvidence,
-    ];
-
-    pub const fn slug(self) -> &'static str {
-        match self {
-            Self::Pii => "pii",
-            Self::SpiPhi => "spi_phi",
-            Self::FinancialPci => "financial_pci",
-            Self::AuthSecret => "auth_secret",
-            Self::ExportControl => "export_control",
-            Self::LegalHold => "legal_hold",
-            Self::SafetyCritical => "safety_critical",
-            Self::AuditEvidence => "audit_evidence",
-        }
-    }
-
-    pub const fn legacy_bit(self) -> u32 {
-        match self {
-            Self::Pii => LegacyClassificationBits::CAVEAT_PII,
-            Self::SpiPhi => LegacyClassificationBits::CAVEAT_SPI_PHI,
-            Self::FinancialPci => LegacyClassificationBits::CAVEAT_FINANCIAL_PCI,
-            Self::AuthSecret => LegacyClassificationBits::CAVEAT_AUTH_SECRET,
-            Self::ExportControl => LegacyClassificationBits::CAVEAT_EXPORT_CONTROL,
-            Self::LegalHold => LegacyClassificationBits::CAVEAT_LEGAL_HOLD,
-            Self::SafetyCritical => LegacyClassificationBits::CAVEAT_SAFETY_CRITICAL,
-            Self::AuditEvidence => LegacyClassificationBits::CAVEAT_AUDIT_EVIDENCE,
-        }
+define_repr_u8_enum! {
+    /// Sensitivity / Classification tier (`0 = unspecified` identity element).
+    pub enum Sensitivity {
+        #[default]
+        Unspecified = 0 => "unspecified",
+        Unclassified = 1 => "unclassified",
+        Internal = 2 => "internal",
+        Confidential = 3 => "confidential",
+        Restricted = 4 => "restricted",
+        Compartmented = 5 => "compartmented",
+        TopSecret = 6 => "top_secret",
     }
 }
 
-/// Traffic Light Protocol (TLP) dissemination tier (`0 = unspecified` identity).
-#[derive(
-    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
-#[serde(rename_all = "snake_case")]
-#[repr(u8)]
-pub enum Tlp {
-    #[default]
-    Unspecified = 0,
-    Clear = 1,
-    Green = 2,
-    Amber = 3,
-    AmberStrict = 4,
-    Red = 5,
-}
-
-impl Tlp {
-    pub const fn rank(self) -> u8 {
-        self as u8
-    }
-
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Unspecified => "unspecified",
-            Self::Clear => "clear",
-            Self::Green => "green",
-            Self::Amber => "amber",
-            Self::AmberStrict => "amber_strict",
-            Self::Red => "red",
-        }
-    }
-
-    pub const fn merge(self, other: Self) -> Self {
-        match (self, other) {
-            (Self::Unspecified, x) | (x, Self::Unspecified) => x,
-            (a, b) => {
-                if (a as u8) >= (b as u8) {
-                    a
-                } else {
-                    b
-                }
-            }
-        }
+define_repr_u8_enum! {
+    /// Integrity & assurance tier (`0 = unspecified` identity; weakest explicit assurance dominates).
+    pub enum Integrity {
+        #[default]
+        Unspecified = 0 => "unspecified",
+        Unverified = 1 => "unverified",
+        TransportVerified = 2 => "transport_verified",
+        SignedImmutable = 3 => "signed_immutable",
+        HardwareSealed = 4 => "hardware_sealed",
     }
 }
 
-/// Retention / Time-To-Live (TTL) category (`0 = unspecified` identity; `Unknown = 8` conservative ceiling).
-#[derive(
-    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
-#[serde(rename_all = "snake_case")]
-#[repr(u8)]
-pub enum Ttl {
-    #[default]
-    Unspecified = 0,
-    Ephemeral = 1,
-    ShortSession = 2,
-    Operational = 3,
-    MediumTerm = 4,
-    MultiYear = 5,
-    Perpetual = 6,
-    Historical = 7,
-    Unknown = 8,
+define_repr_u8_enum! {
+    /// Availability / business impact tier (`0 = unspecified` identity).
+    pub enum Impact {
+        #[default]
+        Unspecified = 0 => "unspecified",
+        None = 1 => "none",
+        Low = 2 => "low",
+        Moderate = 3 => "moderate",
+        High = 4 => "high",
+    }
 }
+
+define_repr_u8_enum! {
+    /// Origin / trust provenance tier (`0 = unspecified` identity; least-trusted explicit origin dominates).
+    pub enum Origin {
+        #[default]
+        Unspecified = 0 => "unspecified",
+        UntrustedExternal = 1 => "untrusted_external",
+        ThirdPartyExternal = 2 => "third_party_external",
+        InternalUser = 3 => "internal_user",
+        InternalService = 4 => "internal_service",
+        ControlPlane = 5 => "control_plane",
+        HardwareAttested = 6 => "hardware_attested",
+    }
+}
+
+define_repr_u8_enum! {
+    /// Traffic Light Protocol (TLP) dissemination tier (`0 = unspecified` identity).
+    pub enum Tlp {
+        #[default]
+        Unspecified = 0 => "unspecified",
+        Clear = 1 => "clear",
+        Green = 2 => "green",
+        Amber = 3 => "amber",
+        AmberStrict = 4 => "amber_strict",
+        Red = 5 => "red",
+    }
+}
+
+define_repr_u8_enum! {
+    /// Retention / Time-To-Live (TTL) category (`0 = unspecified` identity; `Unknown = 8` conservative ceiling).
+    pub enum Ttl {
+        #[default]
+        Unspecified = 0 => "unspecified",
+        Ephemeral = 1 => "ephemeral",
+        ShortSession = 2 => "short_session",
+        Operational = 3 => "operational",
+        MediumTerm = 4 => "medium_term",
+        MultiYear = 5 => "multi_year",
+        Perpetual = 6 => "perpetual",
+        Historical = 7 => "historical",
+        Unknown = 8 => "unknown",
+    }
+}
+
+impl_lattice_merge!(max: Sensitivity, Impact, Tlp);
+impl_lattice_merge!(min: Integrity, Origin);
 
 impl Ttl {
-    pub const fn rank(self) -> u8 {
-        self as u8
-    }
-
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Unspecified => "unspecified",
-            Self::Ephemeral => "ephemeral",
-            Self::ShortSession => "short_session",
-            Self::Operational => "operational",
-            Self::MediumTerm => "medium_term",
-            Self::MultiYear => "multi_year",
-            Self::Perpetual => "perpetual",
-            Self::Historical => "historical",
-            Self::Unknown => "unknown",
-        }
-    }
-
     /// Join-semilattice merge:
     /// - `Unspecified (0)` is the neutral identity element.
     /// - Active tiers (`1..=6`) and `Unknown (8)` dominate `Historical (7)`.
@@ -379,6 +189,51 @@ impl Ttl {
             }
         }
     }
+}
+
+macro_rules! define_caveats {
+    ($($Variant:ident => ($slug:literal, $const_name:ident, $bit:expr)),+ $(,)?) => {
+        /// Well-known regulatory & special handling caveat presets.
+        ///
+        /// Stored on the wire and in `Classification` as normalized lowercase slugs alongside
+        /// arbitrary custom organizational caveats (`"gdpr"`, `"sox"`, `"mnpi"`, etc.).
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+        #[serde(rename_all = "snake_case")]
+        pub enum Caveat {
+            $($Variant,)+
+        }
+
+        impl Caveat {
+            pub const ALL: [Self; 8] = [$(Self::$Variant,)+];
+
+            pub const fn slug(self) -> &'static str {
+                match self {
+                    $(Self::$Variant => $slug,)+
+                }
+            }
+
+            pub const fn legacy_bit(self) -> u32 {
+                match self {
+                    $(Self::$Variant => LegacyClassificationBits::$const_name,)+
+                }
+            }
+        }
+
+        impl LegacyClassificationBits {
+            $(pub const $const_name: u32 = 1 << $bit;)+
+        }
+    };
+}
+
+define_caveats! {
+    Pii => ("pii", CAVEAT_PII, 10),
+    SpiPhi => ("spi_phi", CAVEAT_SPI_PHI, 11),
+    FinancialPci => ("financial_pci", CAVEAT_FINANCIAL_PCI, 12),
+    AuthSecret => ("auth_secret", CAVEAT_AUTH_SECRET, 13),
+    ExportControl => ("export_control", CAVEAT_EXPORT_CONTROL, 14),
+    LegalHold => ("legal_hold", CAVEAT_LEGAL_HOLD, 15),
+    SafetyCritical => ("safety_critical", CAVEAT_SAFETY_CRITICAL, 16),
+    AuditEvidence => ("audit_evidence", CAVEAT_AUDIT_EVIDENCE, 17),
 }
 
 /// Normalizes a caveat or jurisdiction tag into a canonical lowercase ASCII slug (`[a-z0-9_-]+`).
@@ -414,11 +269,7 @@ pub fn normalize_slug(raw: &str) -> Option<String> {
         out.pop();
     }
 
-    if out.is_empty() {
-        None
-    } else {
-        Some(out)
-    }
+    (!out.is_empty()).then_some(out)
 }
 
 /// Human-readable, extensible bounded join-semilattice classification model.
@@ -445,8 +296,23 @@ pub struct Classification {
     pub jurisdictions: BTreeSet<String>,
 }
 
-/// Type alias preserving ergonomics across domain callers migrating from v0.1.
+/// Type alias preserving ergonomics across domain callers.
 pub type DataClassification = Classification;
+
+macro_rules! impl_classification_scalars {
+    ($($field:ident : $Ty:ty => $with_fn:ident),+ $(,)?) => {
+        $(
+            pub const fn $field(&self) -> $Ty {
+                self.$field
+            }
+
+            pub fn $with_fn(mut self, val: $Ty) -> Self {
+                self.$field = val;
+                self
+            }
+        )+
+    };
+}
 
 impl Classification {
     pub const ZERO: Self = Self {
@@ -490,62 +356,13 @@ impl Classification {
         self
     }
 
-    // ---Typed Accessors ---
-
-    pub const fn sensitivity(&self) -> Sensitivity {
-        self.sensitivity
-    }
-
-    pub const fn integrity(&self) -> Integrity {
-        self.integrity
-    }
-
-    pub const fn impact(&self) -> Impact {
-        self.impact
-    }
-
-    pub const fn origin(&self) -> Origin {
-        self.origin
-    }
-
-    pub const fn tlp(&self) -> Tlp {
-        self.tlp
-    }
-
-    pub const fn ttl(&self) -> Ttl {
-        self.ttl
-    }
-
-    // --- Immutable Builders ---
-
-    pub fn with_sensitivity(mut self, sensitivity: Sensitivity) -> Self {
-        self.sensitivity = sensitivity;
-        self
-    }
-
-    pub fn with_integrity(mut self, integrity: Integrity) -> Self {
-        self.integrity = integrity;
-        self
-    }
-
-    pub fn with_impact(mut self, impact: Impact) -> Self {
-        self.impact = impact;
-        self
-    }
-
-    pub fn with_origin(mut self, origin: Origin) -> Self {
-        self.origin = origin;
-        self
-    }
-
-    pub fn with_tlp(mut self, tlp: Tlp) -> Self {
-        self.tlp = tlp;
-        self
-    }
-
-    pub fn with_ttl(mut self, ttl: Ttl) -> Self {
-        self.ttl = ttl;
-        self
+    impl_classification_scalars! {
+        sensitivity: Sensitivity => with_sensitivity,
+        integrity: Integrity => with_integrity,
+        impact: Impact => with_impact,
+        origin: Origin => with_origin,
+        tlp: Tlp => with_tlp,
+        ttl: Ttl => with_ttl,
     }
 
     pub fn with_caveat(mut self, caveat: Caveat) -> Self {
@@ -586,26 +403,13 @@ impl Classification {
         normalize_slug(jurisdiction).is_some_and(|norm| self.jurisdictions.contains(&norm))
     }
 
-    /// Bounded join-semilattice High-Water-Mark (HWM) merge:
-    /// - `Unspecified (0)` acts as the neutral identity element on all scalar dimensions.
-    /// - `max()` for explicit `Sensitivity`, `Impact`, and `Tlp`.
-    /// - `min()` for explicit `Integrity` and `Origin` (weakest assurance / trust dominates).
-    /// - `Ttl`: active (`1..=6`) and `Unknown (8)` dominate `Historical (7)`, else `max()`.
-    /// - Set union (`BTreeSet`) over normalized `caveats` and `jurisdictions`.
+    /// Bounded join-semilattice High-Water-Mark (HWM) merge.
     pub fn merge(&self, other: &Self) -> Self {
         let mut caveats = self.caveats.clone();
-        for c in &other.caveats {
-            if let Some(norm) = normalize_slug(c) {
-                caveats.insert(norm);
-            }
-        }
+        caveats.extend(other.caveats.iter().filter_map(|c| normalize_slug(c)));
 
         let mut jurisdictions = self.jurisdictions.clone();
-        for j in &other.jurisdictions {
-            if let Some(norm) = normalize_slug(j) {
-                jurisdictions.insert(norm);
-            }
-        }
+        jurisdictions.extend(other.jurisdictions.iter().filter_map(|j| normalize_slug(j)));
 
         Self {
             sensitivity: self.sensitivity.merge(other.sensitivity),
@@ -636,12 +440,12 @@ impl fmt::Display for Classification {
         write!(
             f,
             "Classification(sensitivity: {}, integrity: {}, impact: {}, origin: {}, tlp: {}, ttl: {}, caveats: {:?}, jurisdictions: {:?})",
-            self.sensitivity.as_str(),
-            self.integrity.as_str(),
-            self.impact.as_str(),
-            self.origin.as_str(),
-            self.tlp.as_str(),
-            self.ttl.as_str(),
+            self.sensitivity,
+            self.integrity,
+            self.impact,
+            self.origin,
+            self.tlp,
+            self.ttl,
             self.caveats,
             self.jurisdictions,
         )
@@ -730,10 +534,11 @@ impl<'de> Deserialize<'de> for Classification {
                         .filter_map(|s| normalize_slug(&s))
                         .collect(),
                 };
-                if let Some(legacy_raw) = helper.value {
-                    Ok(Classification::from_legacy_u32(legacy_raw).merge(&structured))
-                } else {
-                    Ok(structured)
+                match helper.value {
+                    Some(legacy_raw) => {
+                        Ok(Classification::from_legacy_u32(legacy_raw).merge(&structured))
+                    }
+                    None => Ok(structured),
                 }
             }
         }
@@ -788,65 +593,11 @@ impl From<Classification> for DecodedClassification {
     }
 }
 
-/// Legacy v0.1 32-bit packed bitfield decoder/merger retained solely for backward-compatible
-/// wire migration and deprecated v0.1 FFI helpers.
+/// Legacy v0.1 32-bit packed bitfield decoder retained solely for backward-compatible wire migration.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct LegacyClassificationBits(pub u32);
 
 impl LegacyClassificationBits {
-    pub const CAVEAT_PII: u32 = 1 << 10;
-    pub const CAVEAT_SPI_PHI: u32 = 1 << 11;
-    pub const CAVEAT_FINANCIAL_PCI: u32 = 1 << 12;
-    pub const CAVEAT_AUTH_SECRET: u32 = 1 << 13;
-    pub const CAVEAT_EXPORT_CONTROL: u32 = 1 << 14;
-    pub const CAVEAT_LEGAL_HOLD: u32 = 1 << 15;
-    pub const CAVEAT_SAFETY_CRITICAL: u32 = 1 << 16;
-    pub const CAVEAT_AUDIT_EVIDENCE: u32 = 1 << 17;
-
-    pub const fn merge_raw(a: u32, b: u32) -> u32 {
-        let sa = (a & 0x7) as u8;
-        let sb = (b & 0x7) as u8;
-        let s = if sa > sb { sa } else { sb } as u32;
-
-        let ia = ((a >> 3) & 0x3) as u8;
-        let ib = ((b >> 3) & 0x3) as u8;
-        let i = if ia < ib { ia } else { ib } as u32;
-
-        let ima = ((a >> 5) & 0x3) as u8;
-        let imb = ((b >> 5) & 0x3) as u8;
-        let im = if ima > imb { ima } else { imb } as u32;
-
-        let oa = ((a >> 7) & 0x7) as u8;
-        let ob = ((b >> 7) & 0x7) as u8;
-        let o = if oa < ob { oa } else { ob } as u32;
-
-        let c = ((a >> 10) & 0xFF) | ((b >> 10) & 0xFF);
-
-        let ta = ((a >> 18) & 0x7) as u8;
-        let tb = ((b >> 18) & 0x7) as u8;
-        let t = if ta > tb { ta } else { tb } as u32;
-
-        let tta = ((a >> 21) & 0x7) as u8;
-        let ttb = ((b >> 21) & 0x7) as u8;
-        let tt = if tta == 6 && ttb == 6 {
-            6
-        } else if tta == 6 {
-            ttb
-        } else if ttb == 6 || tta > ttb {
-            tta
-        } else {
-            ttb
-        } as u32;
-
-        (s & 0x7)
-            | ((i & 0x3) << 3)
-            | ((im & 0x3) << 5)
-            | ((o & 0x7) << 7)
-            | ((c & 0xFF) << 10)
-            | ((t & 0x7) << 18)
-            | ((tt & 0x7) << 21)
-    }
-
     pub fn to_classification(self) -> Classification {
         let raw = self.0;
         if raw == 0 {
@@ -899,12 +650,11 @@ impl LegacyClassificationBits {
             _ => Ttl::Unspecified,
         };
 
-        let mut caveats = BTreeSet::new();
-        for caveat in Caveat::ALL {
-            if (raw & caveat.legacy_bit()) != 0 {
-                caveats.insert(caveat.slug().to_string());
-            }
-        }
+        let caveats = Caveat::ALL
+            .into_iter()
+            .filter(|c| (raw & c.legacy_bit()) != 0)
+            .map(|c| c.slug().to_string())
+            .collect();
 
         Classification {
             sensitivity,
@@ -916,65 +666,6 @@ impl LegacyClassificationBits {
             caveats,
             jurisdictions: BTreeSet::new(),
         }
-    }
-
-    /// Best-effort projection back to legacy v0.1 32-bit layout for deprecated JSON FFI shims.
-    pub fn from_classification(c: &Classification) -> u32 {
-        if c.is_unspecified() {
-            return 0;
-        }
-        let s = match c.sensitivity {
-            Sensitivity::Unspecified | Sensitivity::Unclassified => 0u32,
-            Sensitivity::Internal => 1,
-            Sensitivity::Confidential => 2,
-            Sensitivity::Restricted => 3,
-            Sensitivity::Compartmented => 4,
-            Sensitivity::TopSecret => 5,
-        };
-        let i = match c.integrity {
-            Integrity::Unspecified | Integrity::Unverified => 0u32,
-            Integrity::TransportVerified => 1,
-            Integrity::SignedImmutable => 2,
-            Integrity::HardwareSealed => 3,
-        };
-        let im = match c.impact {
-            Impact::Unspecified | Impact::None => 0u32,
-            Impact::Low => 1,
-            Impact::Moderate => 2,
-            Impact::High => 3,
-        };
-        let o = match c.origin {
-            Origin::Unspecified | Origin::UntrustedExternal => 0u32,
-            Origin::ThirdPartyExternal => 1,
-            Origin::InternalUser => 2,
-            Origin::InternalService => 3,
-            Origin::ControlPlane => 4,
-            Origin::HardwareAttested => 5,
-        };
-        let t = match c.tlp {
-            Tlp::Unspecified | Tlp::Clear => 0u32,
-            Tlp::Green => 1,
-            Tlp::Amber => 2,
-            Tlp::AmberStrict => 3,
-            Tlp::Red => 4,
-        };
-        let tt = match c.ttl {
-            Ttl::Unspecified | Ttl::Ephemeral => 0u32,
-            Ttl::ShortSession => 1,
-            Ttl::Operational => 2,
-            Ttl::MediumTerm => 3,
-            Ttl::MultiYear => 4,
-            Ttl::Perpetual => 5,
-            Ttl::Historical => 6,
-            Ttl::Unknown => 7,
-        };
-        let mut cav_bits = 0u32;
-        for caveat in Caveat::ALL {
-            if c.has_caveat(caveat) {
-                cav_bits |= caveat.legacy_bit();
-            }
-        }
-        s | (i << 3) | (im << 5) | (o << 7) | cav_bits | (t << 18) | (tt << 21)
     }
 }
 

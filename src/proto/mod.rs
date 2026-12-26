@@ -1,8 +1,10 @@
 //! Wire-compatible Protocol Buffers bindings matching `src/model/model.proto` (v2).
 //!
-//! Implemented directly with `prost` derive macros so builds do not require an
-//! external `protoc` binary on host or cross-compilation targets (`aarch64`, `wasm32`).
+//! Implemented directly with `prost` derive macros and declarative conversion macros so
+//! builds do not require an external `protoc` binary across `x86_64`, `aarch64`, or `wasm32`.
 
+#[macro_use]
+pub(crate) mod macros;
 pub mod engine;
 pub mod textproto;
 
@@ -41,154 +43,154 @@ pub enum ProtoError {
 
 // --- Enumerations (tag-matched to src/model/model.proto) ---
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, prost::Enumeration)]
-#[repr(i32)]
-pub enum ProtoSensitivity {
-    Unspecified = 0,
-    Unclassified = 1,
-    Internal = 2,
-    Confidential = 3,
-    Restricted = 4,
-    Compartmented = 5,
-    TopSecret = 6,
+define_proto_enum! {
+    with_unspecified(pub ProtoSensitivity <=> Sensitivity, field = "classification.sensitivity") {
+        Unspecified = 0 => ("SENSITIVITY_UNSPECIFIED", "UNSPECIFIED"),
+        Unclassified = 1 => ("SENSITIVITY_UNCLASSIFIED", "UNCLASSIFIED"),
+        Internal = 2 => ("SENSITIVITY_INTERNAL", "INTERNAL"),
+        Confidential = 3 => ("SENSITIVITY_CONFIDENTIAL", "CONFIDENTIAL"),
+        Restricted = 4 => ("SENSITIVITY_RESTRICTED", "RESTRICTED"),
+        Compartmented = 5 => ("SENSITIVITY_COMPARTMENTED", "COMPARTMENTED"),
+        TopSecret = 6 => ("SENSITIVITY_TOP_SECRET", "TOP_SECRET"),
+    }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, prost::Enumeration)]
-#[repr(i32)]
-pub enum ProtoIntegrity {
-    Unspecified = 0,
-    Unverified = 1,
-    TransportVerified = 2,
-    SignedImmutable = 3,
-    HardwareSealed = 4,
+define_proto_enum! {
+    with_unspecified(pub ProtoIntegrity <=> Integrity, field = "classification.integrity") {
+        Unspecified = 0 => ("INTEGRITY_UNSPECIFIED", "UNSPECIFIED"),
+        Unverified = 1 => ("INTEGRITY_UNVERIFIED", "UNVERIFIED"),
+        TransportVerified = 2 => ("INTEGRITY_TRANSPORT_VERIFIED", "TRANSPORT_VERIFIED"),
+        SignedImmutable = 3 => ("INTEGRITY_SIGNED_IMMUTABLE", "SIGNED_IMMUTABLE"),
+        HardwareSealed = 4 => ("INTEGRITY_HARDWARE_SEALED", "HARDWARE_SEALED"),
+    }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, prost::Enumeration)]
-#[repr(i32)]
-pub enum ProtoImpact {
-    Unspecified = 0,
-    None = 1,
-    Low = 2,
-    Moderate = 3,
-    High = 4,
+define_proto_enum! {
+    with_unspecified(pub ProtoImpact <=> Impact, field = "classification.impact") {
+        Unspecified = 0 => ("IMPACT_UNSPECIFIED", "UNSPECIFIED"),
+        None = 1 => ("IMPACT_NONE", "NONE"),
+        Low = 2 => ("IMPACT_LOW", "LOW"),
+        Moderate = 3 => ("IMPACT_MODERATE", "MODERATE"),
+        High = 4 => ("IMPACT_HIGH", "HIGH"),
+    }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, prost::Enumeration)]
-#[repr(i32)]
-pub enum ProtoOrigin {
-    Unspecified = 0,
-    UntrustedExternal = 1,
-    ThirdPartyExternal = 2,
-    InternalUser = 3,
-    InternalService = 4,
-    ControlPlane = 5,
-    HardwareAttested = 6,
+define_proto_enum! {
+    with_unspecified(pub ProtoOrigin <=> Origin, field = "classification.origin") {
+        Unspecified = 0 => ("ORIGIN_UNSPECIFIED", "UNSPECIFIED"),
+        UntrustedExternal = 1 => ("ORIGIN_UNTRUSTED_EXTERNAL", "UNTRUSTED_EXTERNAL"),
+        ThirdPartyExternal = 2 => ("ORIGIN_THIRD_PARTY_EXTERNAL", "THIRD_PARTY_EXTERNAL"),
+        InternalUser = 3 => ("ORIGIN_INTERNAL_USER", "INTERNAL_USER"),
+        InternalService = 4 => ("ORIGIN_INTERNAL_SERVICE", "INTERNAL_SERVICE"),
+        ControlPlane = 5 => ("ORIGIN_CONTROL_PLANE", "CONTROL_PLANE"),
+        HardwareAttested = 6 => ("ORIGIN_HARDWARE_ATTESTED", "HARDWARE_ATTESTED"),
+    }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, prost::Enumeration)]
-#[repr(i32)]
-pub enum ProtoTlp {
-    Unspecified = 0,
-    Clear = 1,
-    Green = 2,
-    Amber = 3,
-    AmberStrict = 4,
-    Red = 5,
+define_proto_enum! {
+    with_unspecified(pub ProtoTlp <=> Tlp, field = "classification.tlp") {
+        Unspecified = 0 => ("TLP_UNSPECIFIED", "UNSPECIFIED"),
+        Clear = 1 => ("TLP_CLEAR", "CLEAR"),
+        Green = 2 => ("TLP_GREEN", "GREEN"),
+        Amber = 3 => ("TLP_AMBER", "AMBER"),
+        AmberStrict = 4 => ("TLP_AMBER_STRICT", "AMBER_STRICT"),
+        Red = 5 => ("TLP_RED", "RED"),
+    }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, prost::Enumeration)]
-#[repr(i32)]
-pub enum ProtoTtl {
-    Unspecified = 0,
-    Ephemeral = 1,
-    ShortSession = 2,
-    Operational = 3,
-    MediumTerm = 4,
-    MultiYear = 5,
-    Perpetual = 6,
-    Historical = 7,
-    Unknown = 8,
+define_proto_enum! {
+    with_unspecified(pub ProtoTtl <=> Ttl, field = "classification.ttl") {
+        Unspecified = 0 => ("TTL_UNSPECIFIED", "UNSPECIFIED"),
+        Ephemeral = 1 => ("TTL_EPHEMERAL", "EPHEMERAL"),
+        ShortSession = 2 => ("TTL_SHORT_SESSION", "SHORT_SESSION"),
+        Operational = 3 => ("TTL_OPERATIONAL", "OPERATIONAL"),
+        MediumTerm = 4 => ("TTL_MEDIUM_TERM", "MEDIUM_TERM"),
+        MultiYear = 5 => ("TTL_MULTI_YEAR", "MULTI_YEAR"),
+        Perpetual = 6 => ("TTL_PERPETUAL", "PERPETUAL"),
+        Historical = 7 => ("TTL_HISTORICAL", "HISTORICAL"),
+        Unknown = 8 => ("TTL_UNKNOWN", "UNKNOWN"),
+    }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, prost::Enumeration)]
-#[repr(i32)]
-pub enum ProtoEntityProvenance {
-    Unspecified = 0,
-    Manual = 1,
-    IacExtracted = 2,
-    AiProposed = 3,
-    HumanVerified = 4,
+define_proto_enum! {
+    with_unspecified(pub ProtoEntityProvenance <=> EntityProvenance, field = "provenance") {
+        Unspecified = 0 => ("ENTITY_PROVENANCE_UNSPECIFIED", "UNSPECIFIED"),
+        Manual = 1 => ("ENTITY_PROVENANCE_MANUAL", "MANUAL"),
+        IacExtracted = 2 => ("ENTITY_PROVENANCE_IAC_EXTRACTED", "IAC_EXTRACTED"),
+        AiProposed = 3 => ("ENTITY_PROVENANCE_AI_PROPOSED", "AI_PROPOSED"),
+        HumanVerified = 4 => ("ENTITY_PROVENANCE_HUMAN_VERIFIED", "HUMAN_VERIFIED"),
+    }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, prost::Enumeration)]
-#[repr(i32)]
-pub enum ProtoNodeType {
-    Unspecified = 0,
-    Compute = 1,
-    Data = 2,
-    Application = 3,
-    Service = 4,
-    Server = 5,
-    Client = 6,
-    Database = 7,
-    Firewall = 8,
-    ExternalService = 9,
-    Other = 10,
+define_proto_enum! {
+    proto_only(pub ProtoNodeType) {
+        Unspecified = 0 => ("NODE_TYPE_UNSPECIFIED", "UNSPECIFIED"),
+        Compute = 1 => ("NODE_TYPE_COMPUTE", "COMPUTE"),
+        Data = 2 => ("NODE_TYPE_DATA", "DATA"),
+        Application = 3 => ("NODE_TYPE_APPLICATION", "APPLICATION"),
+        Service = 4 => ("NODE_TYPE_SERVICE", "SERVICE"),
+        Server = 5 => ("NODE_TYPE_SERVER", "SERVER"),
+        Client = 6 => ("NODE_TYPE_CLIENT", "CLIENT"),
+        Database = 7 => ("NODE_TYPE_DATABASE", "DATABASE"),
+        Firewall = 8 => ("NODE_TYPE_FIREWALL", "FIREWALL"),
+        ExternalService = 9 => ("NODE_TYPE_EXTERNAL_SERVICE", "EXTERNAL_SERVICE"),
+        Other = 10 => ("NODE_TYPE_OTHER", "OTHER"),
+    }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, prost::Enumeration)]
-#[repr(i32)]
-pub enum ProtoFlowType {
-    Unspecified = 0,
-    Data = 1,
-    Control = 2,
+define_proto_enum! {
+    non_zero(pub ProtoFlowType <=> FlowType, field = "flow_type") {
+        Unspecified = 0 => ("FLOW_TYPE_UNSPECIFIED", "UNSPECIFIED"),
+        Data = 1 => ("FLOW_TYPE_DATA", "DATA"),
+        Control = 2 => ("FLOW_TYPE_CONTROL", "CONTROL"),
+    }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, prost::Enumeration)]
-#[repr(i32)]
-pub enum ProtoDirection {
-    Unspecified = 0,
-    Inbound = 1,
-    Outbound = 2,
-    Bidirectional = 3,
+define_proto_enum! {
+    default_zero(pub ProtoDirection <=> Direction, default = Inbound, field = "direction") {
+        Unspecified = 0 => ("DIRECTION_UNSPECIFIED", "UNSPECIFIED"),
+        Inbound = 1 => ("DIRECTION_INBOUND", "INBOUND"),
+        Outbound = 2 => ("DIRECTION_OUTBOUND", "OUTBOUND"),
+        Bidirectional = 3 => ("DIRECTION_BIDIRECTIONAL", "BIDIRECTIONAL"),
+    }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, prost::Enumeration)]
-#[repr(i32)]
-pub enum ProtoBoundaryType {
-    Unspecified = 0,
-    CrossBoundary = 1,
-    Perimeter = 2,
-    External = 3,
+define_proto_enum! {
+    non_zero(pub ProtoBoundaryType <=> BoundaryType, field = "boundary_type") {
+        Unspecified = 0 => ("BOUNDARY_TYPE_UNSPECIFIED", "UNSPECIFIED"),
+        CrossBoundary = 1 => ("BOUNDARY_TYPE_CROSS_BOUNDARY", "CROSS_BOUNDARY"),
+        Perimeter = 2 => ("BOUNDARY_TYPE_PERIMETER", "PERIMETER"),
+        External = 3 => ("BOUNDARY_TYPE_EXTERNAL", "EXTERNAL"),
+    }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, prost::Enumeration)]
-#[repr(i32)]
-pub enum ProtoLevel {
-    Unspecified = 0,
-    Context = 1,
-    Component = 2,
-    Process = 3,
+define_proto_enum! {
+    non_zero(pub ProtoLevel <=> Level, field = "level") {
+        Unspecified = 0 => ("LEVEL_UNSPECIFIED", "UNSPECIFIED"),
+        Context = 1 => ("LEVEL_CONTEXT", "CONTEXT"),
+        Component = 2 => ("LEVEL_COMPONENT", "COMPONENT"),
+        Process = 3 => ("LEVEL_PROCESS", "PROCESS"),
+    }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, prost::Enumeration)]
-#[repr(i32)]
-pub enum ProtoRuleType {
-    Unspecified = 0,
-    Confidentiality = 1,
-    Provenance = 2,
-    Context = 3,
-    Flow = 4,
-    Boundary = 5,
+define_proto_enum! {
+    non_zero(pub ProtoRuleType <=> RuleType, field = "rule_type") {
+        Unspecified = 0 => ("RULE_TYPE_UNSPECIFIED", "UNSPECIFIED"),
+        Confidentiality = 1 => ("RULE_TYPE_CONFIDENTIALITY", "CONFIDENTIALITY"),
+        Provenance = 2 => ("RULE_TYPE_PROVENANCE", "PROVENANCE"),
+        Context = 3 => ("RULE_TYPE_CONTEXT", "CONTEXT"),
+        Flow = 4 => ("RULE_TYPE_FLOW", "FLOW"),
+        Boundary = 5 => ("RULE_TYPE_BOUNDARY", "BOUNDARY"),
+    }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, prost::Enumeration)]
-#[repr(i32)]
-pub enum ProtoPortDirection {
-    Unspecified = 0,
-    Ingress = 1,
-    Egress = 2,
-    Bidirectional = 3,
+define_proto_enum! {
+    with_unspecified(pub ProtoPortDirection <=> PortDirection, field = "port.direction") {
+        Unspecified = 0 => ("PORT_DIRECTION_UNSPECIFIED", "UNSPECIFIED"),
+        Ingress = 1 => ("PORT_DIRECTION_INGRESS", "INGRESS"),
+        Egress = 2 => ("PORT_DIRECTION_EGRESS", "EGRESS"),
+        Bidirectional = 3 => ("PORT_DIRECTION_BIDIRECTIONAL", "BIDIRECTIONAL"),
+    }
 }
 
 // --- Messages (tag-matched to src/model/model.proto) ---
@@ -468,92 +470,20 @@ pub struct ProtoTemplate {
 // --- Conversions: Domain -> Proto ---
 
 pub(crate) fn opt_proto_classification(c: &Classification) -> Option<ProtoClassification> {
-    if c.is_unspecified() {
-        None
-    } else {
-        Some(ProtoClassification::from(c))
-    }
+    (!c.is_unspecified()).then(|| ProtoClassification::from(c))
 }
 
 impl From<&Classification> for ProtoClassification {
     fn from(c: &Classification) -> Self {
         Self {
-            sensitivity: match c.sensitivity {
-                Sensitivity::Unspecified => ProtoSensitivity::Unspecified as i32,
-                Sensitivity::Unclassified => ProtoSensitivity::Unclassified as i32,
-                Sensitivity::Internal => ProtoSensitivity::Internal as i32,
-                Sensitivity::Confidential => ProtoSensitivity::Confidential as i32,
-                Sensitivity::Restricted => ProtoSensitivity::Restricted as i32,
-                Sensitivity::Compartmented => ProtoSensitivity::Compartmented as i32,
-                Sensitivity::TopSecret => ProtoSensitivity::TopSecret as i32,
-            },
-            integrity: match c.integrity {
-                Integrity::Unspecified => ProtoIntegrity::Unspecified as i32,
-                Integrity::Unverified => ProtoIntegrity::Unverified as i32,
-                Integrity::TransportVerified => ProtoIntegrity::TransportVerified as i32,
-                Integrity::SignedImmutable => ProtoIntegrity::SignedImmutable as i32,
-                Integrity::HardwareSealed => ProtoIntegrity::HardwareSealed as i32,
-            },
-            impact: match c.impact {
-                Impact::Unspecified => ProtoImpact::Unspecified as i32,
-                Impact::None => ProtoImpact::None as i32,
-                Impact::Low => ProtoImpact::Low as i32,
-                Impact::Moderate => ProtoImpact::Moderate as i32,
-                Impact::High => ProtoImpact::High as i32,
-            },
-            origin: match c.origin {
-                Origin::Unspecified => ProtoOrigin::Unspecified as i32,
-                Origin::UntrustedExternal => ProtoOrigin::UntrustedExternal as i32,
-                Origin::ThirdPartyExternal => ProtoOrigin::ThirdPartyExternal as i32,
-                Origin::InternalUser => ProtoOrigin::InternalUser as i32,
-                Origin::InternalService => ProtoOrigin::InternalService as i32,
-                Origin::ControlPlane => ProtoOrigin::ControlPlane as i32,
-                Origin::HardwareAttested => ProtoOrigin::HardwareAttested as i32,
-            },
-            tlp: match c.tlp {
-                Tlp::Unspecified => ProtoTlp::Unspecified as i32,
-                Tlp::Clear => ProtoTlp::Clear as i32,
-                Tlp::Green => ProtoTlp::Green as i32,
-                Tlp::Amber => ProtoTlp::Amber as i32,
-                Tlp::AmberStrict => ProtoTlp::AmberStrict as i32,
-                Tlp::Red => ProtoTlp::Red as i32,
-            },
-            ttl: match c.ttl {
-                Ttl::Unspecified => ProtoTtl::Unspecified as i32,
-                Ttl::Ephemeral => ProtoTtl::Ephemeral as i32,
-                Ttl::ShortSession => ProtoTtl::ShortSession as i32,
-                Ttl::Operational => ProtoTtl::Operational as i32,
-                Ttl::MediumTerm => ProtoTtl::MediumTerm as i32,
-                Ttl::MultiYear => ProtoTtl::MultiYear as i32,
-                Ttl::Perpetual => ProtoTtl::Perpetual as i32,
-                Ttl::Historical => ProtoTtl::Historical as i32,
-                Ttl::Unknown => ProtoTtl::Unknown as i32,
-            },
+            sensitivity: ProtoSensitivity::from(c.sensitivity) as i32,
+            integrity: ProtoIntegrity::from(c.integrity) as i32,
+            impact: ProtoImpact::from(c.impact) as i32,
+            origin: ProtoOrigin::from(c.origin) as i32,
+            tlp: ProtoTlp::from(c.tlp) as i32,
+            ttl: ProtoTtl::from(c.ttl) as i32,
             caveats: c.caveats.iter().cloned().collect(),
             jurisdictions: c.jurisdictions.iter().cloned().collect(),
-        }
-    }
-}
-
-impl From<EntityProvenance> for ProtoEntityProvenance {
-    fn from(p: EntityProvenance) -> Self {
-        match p {
-            EntityProvenance::Unspecified => Self::Unspecified,
-            EntityProvenance::Manual => Self::Manual,
-            EntityProvenance::IacExtracted => Self::IacExtracted,
-            EntityProvenance::AiProposed => Self::AiProposed,
-            EntityProvenance::HumanVerified => Self::HumanVerified,
-        }
-    }
-}
-
-impl From<PortDirection> for ProtoPortDirection {
-    fn from(d: PortDirection) -> Self {
-        match d {
-            PortDirection::Unspecified => Self::Unspecified,
-            PortDirection::Ingress => Self::Ingress,
-            PortDirection::Egress => Self::Egress,
-            PortDirection::Bidirectional => Self::Bidirectional,
         }
     }
 }
@@ -627,25 +557,6 @@ impl From<&Node> for ProtoNode {
     }
 }
 
-impl From<FlowType> for ProtoFlowType {
-    fn from(ft: FlowType) -> Self {
-        match ft {
-            FlowType::Data => ProtoFlowType::Data,
-            FlowType::Control => ProtoFlowType::Control,
-        }
-    }
-}
-
-impl From<Direction> for ProtoDirection {
-    fn from(d: Direction) -> Self {
-        match d {
-            Direction::Inbound => ProtoDirection::Inbound,
-            Direction::Outbound => ProtoDirection::Outbound,
-            Direction::Bidirectional => ProtoDirection::Bidirectional,
-        }
-    }
-}
-
 impl From<&FlowAttributes> for ProtoFlowAttributes {
     fn from(a: &FlowAttributes) -> Self {
         Self {
@@ -672,16 +583,6 @@ impl From<&Flow> for ProtoFlow {
             attributes: Some(ProtoFlowAttributes::from(&f.attributes)),
             provenance: ProtoEntityProvenance::from(f.provenance) as i32,
             external_resource_ids: f.external_resource_ids.clone(),
-        }
-    }
-}
-
-impl From<BoundaryType> for ProtoBoundaryType {
-    fn from(bt: BoundaryType) -> Self {
-        match bt {
-            BoundaryType::CrossBoundary => ProtoBoundaryType::CrossBoundary,
-            BoundaryType::Perimeter => ProtoBoundaryType::Perimeter,
-            BoundaryType::External => ProtoBoundaryType::External,
         }
     }
 }
@@ -733,32 +634,12 @@ impl From<&ContainerStencil> for ProtoContainerStencil {
     }
 }
 
-impl From<Level> for ProtoLevel {
-    fn from(l: Level) -> Self {
-        match l {
-            Level::Context => ProtoLevel::Context,
-            Level::Component => ProtoLevel::Component,
-            Level::Process => ProtoLevel::Process,
-        }
-    }
-}
-
-impl From<RuleType> for ProtoRuleType {
-    fn from(r: RuleType) -> Self {
-        match r {
-            RuleType::Confidentiality => ProtoRuleType::Confidentiality,
-            RuleType::Provenance => ProtoRuleType::Provenance,
-            RuleType::Context => ProtoRuleType::Context,
-            RuleType::Flow => ProtoRuleType::Flow,
-            RuleType::Boundary => ProtoRuleType::Boundary,
-        }
-    }
-}
-
 impl From<&GovernanceRule> for ProtoGovernanceRule {
     fn from(r: &GovernanceRule) -> Self {
         let target = match &r.target {
-            RuleTarget::Node(cls) => ProtoRuleTarget::NodeClassification(ProtoClassification::from(cls)),
+            RuleTarget::Node(cls) => {
+                ProtoRuleTarget::NodeClassification(ProtoClassification::from(cls))
+            }
             RuleTarget::Flow(ft) => ProtoRuleTarget::FlowType(ProtoFlowType::from(*ft) as i32),
             RuleTarget::FlowCategory(v) => ProtoRuleTarget::FlowCategory(*v),
             RuleTarget::Boundary(bt) => {
@@ -840,10 +721,7 @@ pub(crate) fn decode_classification_fields(
 ) -> Result<Classification, ProtoError> {
     let legacy = Classification::from_legacy_u32(legacy_raw);
     match structured {
-        Some(p) => {
-            let decoded = Classification::try_from(p)?;
-            Ok(legacy.merge(&decoded))
-        }
+        Some(p) => Ok(legacy.merge(&Classification::try_from(p)?)),
         None => Ok(legacy),
     }
 }
@@ -852,94 +730,6 @@ impl TryFrom<ProtoClassification> for Classification {
     type Error = ProtoError;
 
     fn try_from(p: ProtoClassification) -> Result<Self, Self::Error> {
-        let sensitivity = match ProtoSensitivity::try_from(p.sensitivity) {
-            Ok(ProtoSensitivity::Unspecified) => Sensitivity::Unspecified,
-            Ok(ProtoSensitivity::Unclassified) => Sensitivity::Unclassified,
-            Ok(ProtoSensitivity::Internal) => Sensitivity::Internal,
-            Ok(ProtoSensitivity::Confidential) => Sensitivity::Confidential,
-            Ok(ProtoSensitivity::Restricted) => Sensitivity::Restricted,
-            Ok(ProtoSensitivity::Compartmented) => Sensitivity::Compartmented,
-            Ok(ProtoSensitivity::TopSecret) => Sensitivity::TopSecret,
-            Err(_) => {
-                return Err(ProtoError::InvalidEnum {
-                    field: "classification.sensitivity",
-                    value: p.sensitivity,
-                })
-            }
-        };
-        let integrity = match ProtoIntegrity::try_from(p.integrity) {
-            Ok(ProtoIntegrity::Unspecified) => Integrity::Unspecified,
-            Ok(ProtoIntegrity::Unverified) => Integrity::Unverified,
-            Ok(ProtoIntegrity::TransportVerified) => Integrity::TransportVerified,
-            Ok(ProtoIntegrity::SignedImmutable) => Integrity::SignedImmutable,
-            Ok(ProtoIntegrity::HardwareSealed) => Integrity::HardwareSealed,
-            Err(_) => {
-                return Err(ProtoError::InvalidEnum {
-                    field: "classification.integrity",
-                    value: p.integrity,
-                })
-            }
-        };
-        let impact = match ProtoImpact::try_from(p.impact) {
-            Ok(ProtoImpact::Unspecified) => Impact::Unspecified,
-            Ok(ProtoImpact::None) => Impact::None,
-            Ok(ProtoImpact::Low) => Impact::Low,
-            Ok(ProtoImpact::Moderate) => Impact::Moderate,
-            Ok(ProtoImpact::High) => Impact::High,
-            Err(_) => {
-                return Err(ProtoError::InvalidEnum {
-                    field: "classification.impact",
-                    value: p.impact,
-                })
-            }
-        };
-        let origin = match ProtoOrigin::try_from(p.origin) {
-            Ok(ProtoOrigin::Unspecified) => Origin::Unspecified,
-            Ok(ProtoOrigin::UntrustedExternal) => Origin::UntrustedExternal,
-            Ok(ProtoOrigin::ThirdPartyExternal) => Origin::ThirdPartyExternal,
-            Ok(ProtoOrigin::InternalUser) => Origin::InternalUser,
-            Ok(ProtoOrigin::InternalService) => Origin::InternalService,
-            Ok(ProtoOrigin::ControlPlane) => Origin::ControlPlane,
-            Ok(ProtoOrigin::HardwareAttested) => Origin::HardwareAttested,
-            Err(_) => {
-                return Err(ProtoError::InvalidEnum {
-                    field: "classification.origin",
-                    value: p.origin,
-                })
-            }
-        };
-        let tlp = match ProtoTlp::try_from(p.tlp) {
-            Ok(ProtoTlp::Unspecified) => Tlp::Unspecified,
-            Ok(ProtoTlp::Clear) => Tlp::Clear,
-            Ok(ProtoTlp::Green) => Tlp::Green,
-            Ok(ProtoTlp::Amber) => Tlp::Amber,
-            Ok(ProtoTlp::AmberStrict) => Tlp::AmberStrict,
-            Ok(ProtoTlp::Red) => Tlp::Red,
-            Err(_) => {
-                return Err(ProtoError::InvalidEnum {
-                    field: "classification.tlp",
-                    value: p.tlp,
-                })
-            }
-        };
-        let ttl = match ProtoTtl::try_from(p.ttl) {
-            Ok(ProtoTtl::Unspecified) => Ttl::Unspecified,
-            Ok(ProtoTtl::Ephemeral) => Ttl::Ephemeral,
-            Ok(ProtoTtl::ShortSession) => Ttl::ShortSession,
-            Ok(ProtoTtl::Operational) => Ttl::Operational,
-            Ok(ProtoTtl::MediumTerm) => Ttl::MediumTerm,
-            Ok(ProtoTtl::MultiYear) => Ttl::MultiYear,
-            Ok(ProtoTtl::Perpetual) => Ttl::Perpetual,
-            Ok(ProtoTtl::Historical) => Ttl::Historical,
-            Ok(ProtoTtl::Unknown) => Ttl::Unknown,
-            Err(_) => {
-                return Err(ProtoError::InvalidEnum {
-                    field: "classification.ttl",
-                    value: p.ttl,
-                })
-            }
-        };
-
         let caveats: BTreeSet<String> = p
             .caveats
             .into_iter()
@@ -952,65 +742,15 @@ impl TryFrom<ProtoClassification> for Classification {
             .collect();
 
         Ok(Classification {
-            sensitivity,
-            integrity,
-            impact,
-            origin,
-            tlp,
-            ttl,
+            sensitivity: ProtoSensitivity::decode_domain(p.sensitivity)?,
+            integrity: ProtoIntegrity::decode_domain(p.integrity)?,
+            impact: ProtoImpact::decode_domain(p.impact)?,
+            origin: ProtoOrigin::decode_domain(p.origin)?,
+            tlp: ProtoTlp::decode_domain(p.tlp)?,
+            ttl: ProtoTtl::decode_domain(p.ttl)?,
             caveats,
             jurisdictions,
         })
-    }
-}
-
-fn provenance_from_i32(value: i32) -> Result<EntityProvenance, ProtoError> {
-    match ProtoEntityProvenance::try_from(value) {
-        Ok(ProtoEntityProvenance::Unspecified) => Ok(EntityProvenance::Unspecified),
-        Ok(ProtoEntityProvenance::Manual) => Ok(EntityProvenance::Manual),
-        Ok(ProtoEntityProvenance::IacExtracted) => Ok(EntityProvenance::IacExtracted),
-        Ok(ProtoEntityProvenance::AiProposed) => Ok(EntityProvenance::AiProposed),
-        Ok(ProtoEntityProvenance::HumanVerified) => Ok(EntityProvenance::HumanVerified),
-        Err(_) => Err(ProtoError::InvalidEnum {
-            field: "provenance",
-            value,
-        }),
-    }
-}
-
-fn port_direction_from_i32(value: i32) -> Result<PortDirection, ProtoError> {
-    match ProtoPortDirection::try_from(value) {
-        Ok(ProtoPortDirection::Unspecified) => Ok(PortDirection::Unspecified),
-        Ok(ProtoPortDirection::Ingress) => Ok(PortDirection::Ingress),
-        Ok(ProtoPortDirection::Egress) => Ok(PortDirection::Egress),
-        Ok(ProtoPortDirection::Bidirectional) => Ok(PortDirection::Bidirectional),
-        Err(_) => Err(ProtoError::InvalidEnum {
-            field: "port.direction",
-            value,
-        }),
-    }
-}
-
-fn flow_type_from_i32(value: i32) -> Result<FlowType, ProtoError> {
-    match ProtoFlowType::try_from(value) {
-        Ok(ProtoFlowType::Data) => Ok(FlowType::Data),
-        Ok(ProtoFlowType::Control) => Ok(FlowType::Control),
-        _ => Err(ProtoError::InvalidEnum {
-            field: "flow_type",
-            value,
-        }),
-    }
-}
-
-fn boundary_type_from_i32(value: i32) -> Result<BoundaryType, ProtoError> {
-    match ProtoBoundaryType::try_from(value) {
-        Ok(ProtoBoundaryType::CrossBoundary) => Ok(BoundaryType::CrossBoundary),
-        Ok(ProtoBoundaryType::Perimeter) => Ok(BoundaryType::Perimeter),
-        Ok(ProtoBoundaryType::External) => Ok(BoundaryType::External),
-        _ => Err(ProtoError::InvalidEnum {
-            field: "boundary_type",
-            value,
-        }),
     }
 }
 
@@ -1021,7 +761,7 @@ impl TryFrom<ProtoDiagramPort> for DiagramPort {
         Ok(Self {
             id: p.id,
             name: p.name,
-            direction: port_direction_from_i32(p.direction)?,
+            direction: ProtoPortDirection::decode_domain(p.direction)?,
             internal_node_id: p.internal_node_id,
         })
     }
@@ -1059,7 +799,7 @@ impl TryFrom<ProtoNode> for Node {
             }
         };
 
-        let provenance = provenance_from_i32(p.provenance)?;
+        let provenance = ProtoEntityProvenance::decode_domain(p.provenance)?;
         let attributes = match p.attributes {
             Some(a) => NodeAttributes {
                 classification: decode_classification_fields(
@@ -1089,43 +829,28 @@ impl TryFrom<ProtoFlow> for Flow {
     type Error = ProtoError;
 
     fn try_from(p: ProtoFlow) -> Result<Self, Self::Error> {
-        let flow_type = flow_type_from_i32(p.flow_type)?;
-        let provenance = provenance_from_i32(p.provenance)?;
+        let flow_type = ProtoFlowType::decode_domain(p.flow_type)?;
+        let provenance = ProtoEntityProvenance::decode_domain(p.provenance)?;
         let attributes = match p.attributes {
-            Some(a) => {
-                let direction = match ProtoDirection::try_from(a.direction) {
-                    Ok(ProtoDirection::Inbound) | Ok(ProtoDirection::Unspecified) => {
-                        Direction::Inbound
-                    }
-                    Ok(ProtoDirection::Outbound) => Direction::Outbound,
-                    Ok(ProtoDirection::Bidirectional) => Direction::Bidirectional,
-                    Err(_) => {
-                        return Err(ProtoError::InvalidEnum {
-                            field: "direction",
-                            value: a.direction,
-                        })
-                    }
-                };
-                FlowAttributes {
-                    direction,
-                    auth_required: a.auth_required,
-                    authorized_users: a.authorized_users,
-                    classification: decode_classification_fields(
-                        a.legacy_classification,
-                        a.classification,
-                    )?,
-                    categories: a
-                        .categories
-                        .into_iter()
-                        .map(|c| FlowCategory {
-                            value: c.value,
-                            label: c.label,
-                        })
-                        .collect(),
-                    description: a.description,
-                    custom: a.custom,
-                }
-            }
+            Some(a) => FlowAttributes {
+                direction: ProtoDirection::decode_domain(a.direction)?,
+                auth_required: a.auth_required,
+                authorized_users: a.authorized_users,
+                classification: decode_classification_fields(
+                    a.legacy_classification,
+                    a.classification,
+                )?,
+                categories: a
+                    .categories
+                    .into_iter()
+                    .map(|c| FlowCategory {
+                        value: c.value,
+                        label: c.label,
+                    })
+                    .collect(),
+                description: a.description,
+                custom: a.custom,
+            },
             None => FlowAttributes::default(),
         };
 
@@ -1146,8 +871,8 @@ impl TryFrom<ProtoBoundary> for Boundary {
     type Error = ProtoError;
 
     fn try_from(p: ProtoBoundary) -> Result<Self, Self::Error> {
-        let boundary_type = boundary_type_from_i32(p.boundary_type)?;
-        let provenance = provenance_from_i32(p.provenance)?;
+        let boundary_type = ProtoBoundaryType::decode_domain(p.boundary_type)?;
+        let provenance = ProtoEntityProvenance::decode_domain(p.provenance)?;
         let attributes = match p.attributes {
             Some(a) => BoundaryAttributes {
                 classification: decode_classification_fields(
@@ -1181,9 +906,12 @@ impl TryFrom<ProtoContainerStencil> for ContainerStencil {
             name: p.name,
             description: p.description,
             target_diagram_id: p.target_diagram_id,
-            classification: decode_classification_fields(p.legacy_classification, p.classification)?,
+            classification: decode_classification_fields(
+                p.legacy_classification,
+                p.classification,
+            )?,
             custom: p.custom,
-            provenance: provenance_from_i32(p.provenance)?,
+            provenance: ProtoEntityProvenance::decode_domain(p.provenance)?,
             external_resource_ids: p.external_resource_ids,
             port_bindings: p
                 .port_bindings
@@ -1199,20 +927,7 @@ impl TryFrom<ProtoGovernanceRule> for GovernanceRule {
     type Error = ProtoError;
 
     fn try_from(p: ProtoGovernanceRule) -> Result<Self, Self::Error> {
-        let rule_type = match ProtoRuleType::try_from(p.rule_type) {
-            Ok(ProtoRuleType::Confidentiality) => RuleType::Confidentiality,
-            Ok(ProtoRuleType::Provenance) => RuleType::Provenance,
-            Ok(ProtoRuleType::Context) => RuleType::Context,
-            Ok(ProtoRuleType::Flow) => RuleType::Flow,
-            Ok(ProtoRuleType::Boundary) => RuleType::Boundary,
-            _ => {
-                return Err(ProtoError::InvalidEnum {
-                    field: "rule_type",
-                    value: p.rule_type,
-                })
-            }
-        };
-
+        let rule_type = ProtoRuleType::decode_domain(p.rule_type)?;
         let target = match p
             .target
             .ok_or(ProtoError::MissingField("governance_rule.target"))?
@@ -1223,9 +938,11 @@ impl TryFrom<ProtoGovernanceRule> for GovernanceRule {
             ProtoRuleTarget::NodeClassification(cls) => {
                 RuleTarget::Node(Classification::try_from(cls)?)
             }
-            ProtoRuleTarget::FlowType(ft) => RuleTarget::Flow(flow_type_from_i32(ft)?),
+            ProtoRuleTarget::FlowType(ft) => RuleTarget::Flow(ProtoFlowType::decode_domain(ft)?),
             ProtoRuleTarget::FlowCategory(v) => RuleTarget::FlowCategory(v),
-            ProtoRuleTarget::BoundaryType(bt) => RuleTarget::Boundary(boundary_type_from_i32(bt)?),
+            ProtoRuleTarget::BoundaryType(bt) => {
+                RuleTarget::Boundary(ProtoBoundaryType::decode_domain(bt)?)
+            }
         };
 
         Ok(GovernanceRule {
@@ -1240,25 +957,14 @@ impl TryFrom<ProtoGovernance> for Governance {
     type Error = ProtoError;
 
     fn try_from(p: ProtoGovernance) -> Result<Self, Self::Error> {
-        let level = match ProtoLevel::try_from(p.level) {
-            Ok(ProtoLevel::Context) => Level::Context,
-            Ok(ProtoLevel::Component) => Level::Component,
-            Ok(ProtoLevel::Process) => Level::Process,
-            _ => {
-                return Err(ProtoError::InvalidEnum {
-                    field: "level",
-                    value: p.level,
-                })
-            }
-        };
-
-        let rules = p
-            .rules
-            .into_iter()
-            .map(GovernanceRule::try_from)
-            .collect::<Result<Vec<_>, _>>()?;
-
-        Ok(Governance { level, rules })
+        Ok(Governance {
+            level: ProtoLevel::decode_domain(p.level)?,
+            rules: p
+                .rules
+                .into_iter()
+                .map(GovernanceRule::try_from)
+                .collect::<Result<Vec<_>, _>>()?,
+        })
     }
 }
 
@@ -1270,7 +976,10 @@ impl TryFrom<ProtoDiagram> for Diagram {
             id: p.id,
             name: p.name,
             description: p.description,
-            classification: decode_classification_fields(p.legacy_classification, p.classification)?,
+            classification: decode_classification_fields(
+                p.legacy_classification,
+                p.classification,
+            )?,
             nodes: p
                 .nodes
                 .into_iter()
@@ -1321,7 +1030,10 @@ impl TryFrom<ProtoModel> for Model {
             id: p.id,
             name: p.name,
             description: p.description,
-            classification: decode_classification_fields(p.legacy_classification, p.classification)?,
+            classification: decode_classification_fields(
+                p.legacy_classification,
+                p.classification,
+            )?,
             diagrams,
             entry_points: p.entry_points,
             policies: p.policies,
@@ -1350,8 +1062,7 @@ pub fn encode_model(model: &Model) -> Vec<u8> {
 }
 
 pub fn decode_model(bytes: &[u8]) -> Result<Model, ProtoError> {
-    let proto = ProtoModel::decode(bytes)?;
-    Model::try_from(proto)
+    Model::try_from(ProtoModel::decode(bytes)?)
 }
 
 pub fn encode_diagram(diagram: &Diagram) -> Vec<u8> {
@@ -1359,8 +1070,7 @@ pub fn encode_diagram(diagram: &Diagram) -> Vec<u8> {
 }
 
 pub fn decode_diagram(bytes: &[u8]) -> Result<Diagram, ProtoError> {
-    let proto = ProtoDiagram::decode(bytes)?;
-    Diagram::try_from(proto)
+    Diagram::try_from(ProtoDiagram::decode(bytes)?)
 }
 
 pub fn encode_template(template: &Template) -> Vec<u8> {
@@ -1368,8 +1078,7 @@ pub fn encode_template(template: &Template) -> Vec<u8> {
 }
 
 pub fn decode_template(bytes: &[u8]) -> Result<Template, ProtoError> {
-    let proto = ProtoTemplate::decode(bytes)?;
-    Template::try_from(proto)
+    Template::try_from(ProtoTemplate::decode(bytes)?)
 }
 
 pub fn model_to_textproto(model: &Model) -> String {
@@ -1377,8 +1086,7 @@ pub fn model_to_textproto(model: &Model) -> String {
 }
 
 pub fn model_from_textproto(text: &str) -> Result<Model, ProtoError> {
-    let proto = textproto::parse_model(text)?;
-    Model::try_from(proto)
+    Model::try_from(textproto::parse_model(text)?)
 }
 
 pub fn diagram_to_textproto(diagram: &Diagram) -> String {
@@ -1386,8 +1094,7 @@ pub fn diagram_to_textproto(diagram: &Diagram) -> String {
 }
 
 pub fn diagram_from_textproto(text: &str) -> Result<Diagram, ProtoError> {
-    let proto = textproto::parse_diagram(text)?;
-    Diagram::try_from(proto)
+    Diagram::try_from(textproto::parse_diagram(text)?)
 }
 
 #[cfg(test)]
@@ -1493,7 +1200,6 @@ mod tests {
 
     #[test]
     fn legacy_v0_1_uint32_classification_auto_migrates_on_decode() {
-        // Construct a legacy wire message with v0.1 uint32 bitfield tags set (`Restricted = 3 | Pii = 1<<10`)
         let legacy_bits: u32 = 3 | (1 << 10);
         let legacy_proto = ProtoModel {
             id: "m-legacy".into(),

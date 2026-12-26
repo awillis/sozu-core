@@ -1,9 +1,9 @@
 [package]
 name = "sozu-ffi"
-version = "0.1.1"
+version = "0.1.3"
 edition = "2021"
 license = "LGPL-3.0-only"
-description = "C-ABI FFI bridge (Dart/Flutter Desktop, Mobile, C/C++, Python)"
+description = "Protobuf-first C-ABI FFI bridge for sozu-core"
 
 [lib]
 crate-type = ["cdylib", "staticlib", "rlib"]

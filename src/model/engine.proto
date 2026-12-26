@@ -181,3 +181,90 @@ message AuditModelResponse {
   repeated GraphIssue issues = 1;
   repeated PolicyViolation violations = 2;
 }
+
+// --- Layered Configuration Framework Envelopes (`CORE_ABI_VERSION = 1`) ---
+
+enum ConfigValueType {
+  CONFIG_VALUE_TYPE_UNSPECIFIED = 0;
+  CONFIG_VALUE_TYPE_BOOL = 1;
+  CONFIG_VALUE_TYPE_INT = 2;
+  CONFIG_VALUE_TYPE_FLOAT = 3;
+  CONFIG_VALUE_TYPE_STRING = 4;
+  CONFIG_VALUE_TYPE_STRING_LIST = 5;
+}
+
+enum ConfigSourceKind {
+  CONFIG_SOURCE_KIND_UNSPECIFIED = 0;
+  CONFIG_SOURCE_KIND_DEFAULT = 1;
+  CONFIG_SOURCE_KIND_INHERITED = 2;
+  CONFIG_SOURCE_KIND_SYSTEM = 3;
+  CONFIG_SOURCE_KIND_WORKSPACE = 4;
+  CONFIG_SOURCE_KIND_USER_BASE = 5;
+  CONFIG_SOURCE_KIND_USER_UI_DELTA = 6;
+  CONFIG_SOURCE_KIND_ENV = 7;
+}
+
+message ConfigStringList {
+  repeated string values = 1;
+}
+
+message ConfigValue {
+  oneof kind {
+    bool bool_val = 1;
+    int64 int_val = 2;
+    double float_val = 3;
+    string string_val = 4;
+    ConfigStringList string_list_val = 5;
+  }
+}
+
+message ConfigKeyDescriptor {
+  string key = 1;
+  ConfigValueType value_type = 2;
+  ConfigValue default_value = 3;
+  string env_var = 4;
+  bool ui_editable = 5;
+  bool secret = 6;
+  string description = 7;
+}
+
+message ResolvedConfigEntry {
+  string key = 1;
+  ConfigValueType value_type = 2;
+  ConfigValue effective_value = 3;
+  ConfigValue inherited_value = 4;
+  ConfigSourceKind source_kind = 5;
+  string source_detail = 6;
+  bool env_locked = 7;
+  bool ui_editable = 8;
+  bool secret = 9;
+  string description = 10;
+}
+
+message ConfigLayerPaths {
+  string system_path = 1;
+  string workspace_path = 2;
+  string user_base_path = 3;
+  string user_delta_path = 4;
+}
+
+message ResolveConfigRequest {
+  string workspace_dir = 1;
+  string base_config_path = 2;
+  string user_base_path = 3;
+  string user_delta_path = 4;
+  repeated ConfigKeyDescriptor extension_descriptors = 5;
+  bool disable_env_overrides = 6;
+}
+
+message ResolveConfigResponse {
+  repeated ResolvedConfigEntry entries = 1;
+  ConfigLayerPaths layer_paths = 2;
+  repeated string diagnostics = 3;
+}
+
+message PatchUserConfigRequest {
+  ResolveConfigRequest context = 1;
+  map<string, ConfigValue> updates = 2;
+  repeated string reset_keys = 3;
+}

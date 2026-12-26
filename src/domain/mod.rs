@@ -1,5 +1,12 @@
 //! Unified re-exports of the canonical domain model.
 
+#[cfg(feature = "config")]
+pub use crate::config::{
+    ConfigError, ConfigExtension, ConfigKeyDescriptor, ConfigLayerPaths, ConfigSourceLoader,
+    ConfigValue, ConfigValueType, CoreConfig, CoreFormatConfig, CorePolicyConfig, EnvBinding,
+    MemoryConfigLoader, NoExtension, ResolveOptions, ResolvedConfig, ResolvedConfigEntry,
+    SourceKind, SozuConfig,
+};
 pub use crate::core::boundary::{Boundary, BoundaryAttributes, BoundaryType};
 pub use crate::core::classification::{
     normalize_slug, Caveat, Classification, DataClassification, DecodedClassification,

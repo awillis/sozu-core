@@ -109,10 +109,7 @@ pub struct ContainerPortBinding {
 }
 
 impl ContainerPortBinding {
-    pub fn new(
-        container_port_id: impl Into<String>,
-        parent_flow_id: impl Into<String>,
-    ) -> Self {
+    pub fn new(container_port_id: impl Into<String>, parent_flow_id: impl Into<String>) -> Self {
         Self {
             container_port_id: container_port_id.into(),
             parent_flow_id: parent_flow_id.into(),
@@ -284,7 +281,8 @@ impl Diagram {
     }
 
     pub fn stencil_objects(&self) -> Vec<StencilObject> {
-        let mut out = Vec::with_capacity(self.nodes.len() + self.flows.len() + self.boundaries.len());
+        let mut out =
+            Vec::with_capacity(self.nodes.len() + self.flows.len() + self.boundaries.len());
         out.extend(self.nodes.iter().cloned().map(StencilObject::Node));
         out.extend(self.flows.iter().cloned().map(StencilObject::Flow));
         out.extend(self.boundaries.iter().cloned().map(StencilObject::Boundary));

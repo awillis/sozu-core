@@ -1,6 +1,6 @@
-//! Panic-safe `core_*` C-ABI bridge for `sozu-core` (`libsozu_ffi`).
+//! Panic-safe Protobuf-first `core_*` C-ABI bridge for `sozu-core` (`libsozu_ffi`).
 //!
-//! Primary v2 functions accept and return binary Protocol Buffers (`*_pb`) or
+//! All entry points accept and return binary Protocol Buffers (`*_pb`) or
 //! canonical `textproto` (`*_textproto`). All returned heap buffers and opaque
 //! handles must be released via their matching `core_*_free` function.
 
@@ -14,7 +14,7 @@ use std::slice;
 use engine::domain::CompiledPolicyEngine;
 use engine::facade::{self, FacadeError};
 
-/// Result envelope for C-ABI functions returning a UTF-8 string (`textproto` or JSON).
+/// Result envelope for C-ABI functions returning a UTF-8 `textproto` string.
 /// Exactly one of `data` or `error` is non-null.
 #[repr(C)]
 pub struct CoreStringResult {
@@ -96,16 +96,6 @@ unsafe fn read_required_str<'a>(ptr: *const c_char, name: &str) -> Result<&'a st
         .map_err(|e| format!("invalid UTF-8 in '{name}': {e}"))
 }
 
-unsafe fn read_optional_str<'a>(ptr: *const c_char, name: &str) -> Result<Option<&'a str>, String> {
-    if ptr.is_null() {
-        return Ok(None);
-    }
-    unsafe { CStr::from_ptr(ptr) }
-        .to_str()
-        .map(Some)
-        .map_err(|e| format!("invalid UTF-8 in '{name}': {e}"))
-}
-
 fn read_bytes<'a>(data: *const u8, len: usize) -> Result<&'a [u8], String> {
     if len == 0 {
         return Ok(&[]);
@@ -146,7 +136,7 @@ fn map_facade_err(err: FacadeError) -> String {
 // ABI Version & Memory Management
 // ============================================================================
 
-/// Returns the monotonic C-ABI version (`2`).
+/// Returns the monotonic C-ABI version (`1`).
 #[no_mangle]
 pub extern "C" fn core_abi_version() -> u32 {
     facade::abi_version()
@@ -371,11 +361,13 @@ pub unsafe extern "C" fn core_policy_engine_new_pb(
     data: *const u8,
     len: usize,
 ) -> CoreEngineResult {
-    let res = catch_unwind(AssertUnwindSafe(|| -> Result<*mut CorePolicyEngine, String> {
-        let bytes = read_bytes(data, len)?;
-        let compiled = facade::compile_policy_engine_pb(bytes).map_err(map_facade_err)?;
-        Ok(Box::into_raw(Box::new(CorePolicyEngine(compiled))))
-    }));
+    let res = catch_unwind(AssertUnwindSafe(
+        || -> Result<*mut CorePolicyEngine, String> {
+            let bytes = read_bytes(data, len)?;
+            let compiled = facade::compile_policy_engine_pb(bytes).map_err(map_facade_err)?;
+            Ok(Box::into_raw(Box::new(CorePolicyEngine(compiled))))
+        },
+    ));
 
     match res {
         Ok(Ok(handle)) => CoreEngineResult {
@@ -415,182 +407,49 @@ pub unsafe extern "C" fn core_policy_engine_audit_model_pb(
     })
 }
 
-// ============================================================================
-// Deprecated v0.1 JSON C-ABI Exports (Retained During Downstream Cutover)
-// ============================================================================
-
-#[allow(deprecated)]
-#[no_mangle]
-pub extern "C" fn core_merge_classification(a: u32, b: u32) -> u32 {
-    facade::merge_classification(a, b)
-}
-
-#[allow(deprecated)]
-#[no_mangle]
-pub extern "C" fn core_decode_classification_json(raw: u32) -> CoreStringResult {
-    wrap_string(|| facade::decode_classification_json(raw).map_err(map_facade_err))
-}
-
+/// Resolves layered TOML configuration (`ResolveConfigRequest` wire bytes) and returns
+/// `ResolveConfigResponse` wire bytes.
+///
 /// # Safety
-/// `model_json` must be a valid NUL-terminated UTF-8 string (or null, which returns an error).
-#[allow(deprecated)]
+/// If `req_len > 0`, `req_data` must point to `req_len` valid readable bytes.
 #[no_mangle]
-pub unsafe extern "C" fn core_validate_model_json(model_json: *const c_char) -> CoreStringResult {
-    wrap_string(|| {
-        let json = unsafe { read_required_str(model_json, "model_json") }?;
-        facade::validate_model_json(json).map_err(map_facade_err)
-    })
-}
-
-/// # Safety
-/// `diagram_json` must be a valid NUL-terminated UTF-8 string.
-#[allow(deprecated)]
-#[no_mangle]
-pub unsafe extern "C" fn core_validate_diagram_json(
-    diagram_json: *const c_char,
-) -> CoreStringResult {
-    wrap_string(|| {
-        let json = unsafe { read_required_str(diagram_json, "diagram_json") }?;
-        facade::validate_diagram_json(json).map_err(map_facade_err)
-    })
-}
-
-/// # Safety
-/// `diagram_json` must be a valid NUL-terminated UTF-8 string.
-#[allow(deprecated)]
-#[no_mangle]
-pub unsafe extern "C" fn core_propagate_classifications_json(
-    diagram_json: *const c_char,
-) -> CoreStringResult {
-    wrap_string(|| {
-        let json = unsafe { read_required_str(diagram_json, "diagram_json") }?;
-        facade::propagate_classifications_json(json).map_err(map_facade_err)
-    })
-}
-
-/// # Safety
-/// Non-null pointers must be valid NUL-terminated UTF-8 strings.
-#[allow(deprecated)]
-#[no_mangle]
-pub unsafe extern "C" fn core_evaluate_diagram_json(
-    diagram_json: *const c_char,
-    include_builtins: bool,
-    extra_policies_json: *const c_char,
-) -> CoreStringResult {
-    wrap_string(|| {
-        let json = unsafe { read_required_str(diagram_json, "diagram_json") }?;
-        let extra = unsafe { read_optional_str(extra_policies_json, "extra_policies_json") }?;
-        facade::evaluate_diagram_json(json, include_builtins, extra).map_err(map_facade_err)
-    })
-}
-
-/// # Safety
-/// Non-null pointers must be valid NUL-terminated UTF-8 strings.
-#[allow(deprecated)]
-#[no_mangle]
-pub unsafe extern "C" fn core_evaluate_model_json(
-    model_json: *const c_char,
-    include_builtins: bool,
-    extra_policies_json: *const c_char,
-) -> CoreStringResult {
-    wrap_string(|| {
-        let json = unsafe { read_required_str(model_json, "model_json") }?;
-        let extra = unsafe { read_optional_str(extra_policies_json, "extra_policies_json") }?;
-        facade::evaluate_model_json(json, include_builtins, extra).map_err(map_facade_err)
-    })
-}
-
-#[allow(deprecated)]
-#[no_mangle]
-pub extern "C" fn core_builtin_policies_json() -> CoreStringResult {
-    wrap_string(|| facade::builtin_policies_json().map_err(map_facade_err))
-}
-
-/// # Safety
-/// `model_json` must be a valid NUL-terminated UTF-8 string.
-#[allow(deprecated)]
-#[no_mangle]
-pub unsafe extern "C" fn core_model_json_to_proto(model_json: *const c_char) -> CoreBytesResult {
-    wrap_bytes(|| {
-        let json = unsafe { read_required_str(model_json, "model_json") }?;
-        facade::model_json_to_proto(json).map_err(map_facade_err)
-    })
-}
-
-/// # Safety
-/// If `len > 0`, `data` must point to `len` valid readable bytes.
-#[allow(deprecated)]
-#[no_mangle]
-pub unsafe extern "C" fn core_model_proto_to_json(
-    data: *const u8,
-    len: usize,
-) -> CoreStringResult {
-    wrap_string(|| {
-        let bytes = read_bytes(data, len)?;
-        facade::model_proto_to_json(bytes).map_err(map_facade_err)
-    })
-}
-
-/// # Safety
-/// `diagram_json` must be a valid NUL-terminated UTF-8 string.
-#[allow(deprecated)]
-#[no_mangle]
-pub unsafe extern "C" fn core_diagram_json_to_proto(
-    diagram_json: *const c_char,
+pub unsafe extern "C" fn core_resolve_config_pb(
+    req_data: *const u8,
+    req_len: usize,
 ) -> CoreBytesResult {
     wrap_bytes(|| {
-        let json = unsafe { read_required_str(diagram_json, "diagram_json") }?;
-        facade::diagram_json_to_proto(json).map_err(map_facade_err)
+        let bytes = read_bytes(req_data, req_len)?;
+        facade::resolve_config_pb(bytes).map_err(map_facade_err)
     })
 }
 
+/// Atomically updates the sparse user UI delta TOML (`PatchUserConfigRequest` wire bytes)
+/// and returns the freshly re-resolved `ResolveConfigResponse` wire bytes.
+///
 /// # Safety
-/// If `len > 0`, `data` must point to `len` valid readable bytes.
-#[allow(deprecated)]
+/// If `req_len > 0`, `req_data` must point to `req_len` valid readable bytes.
 #[no_mangle]
-pub unsafe extern "C" fn core_diagram_proto_to_json(
-    data: *const u8,
-    len: usize,
-) -> CoreStringResult {
-    wrap_string(|| {
-        let bytes = read_bytes(data, len)?;
-        facade::diagram_proto_to_json(bytes).map_err(map_facade_err)
-    })
-}
-
-/// # Safety
-/// `template_json` must be a valid NUL-terminated UTF-8 string.
-#[allow(deprecated)]
-#[no_mangle]
-pub unsafe extern "C" fn core_template_json_to_proto(
-    template_json: *const c_char,
+pub unsafe extern "C" fn core_patch_user_config_pb(
+    req_data: *const u8,
+    req_len: usize,
 ) -> CoreBytesResult {
     wrap_bytes(|| {
-        let json = unsafe { read_required_str(template_json, "template_json") }?;
-        facade::template_json_to_proto(json).map_err(map_facade_err)
-    })
-}
-
-/// # Safety
-/// If `len > 0`, `data` must point to `len` valid readable bytes.
-#[allow(deprecated)]
-#[no_mangle]
-pub unsafe extern "C" fn core_template_proto_to_json(
-    data: *const u8,
-    len: usize,
-) -> CoreStringResult {
-    wrap_string(|| {
-        let bytes = read_bytes(data, len)?;
-        facade::template_proto_to_json(bytes).map_err(map_facade_err)
+        let bytes = read_bytes(req_data, req_len)?;
+        facade::patch_user_config_pb(bytes).map_err(map_facade_err)
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use engine::domain::{Caveat, Classification, Diagram, Flow, Model, Node, Sensitivity};
+    use engine::domain::{
+        Caveat, Classification, ConfigKeyDescriptor, ConfigValue, Diagram, Flow, Model, Node,
+        Sensitivity, SourceKind,
+    };
     use engine::proto::engine::{
-        decode_audit_response, ProtoCompilePoliciesRequest, ProtoEvaluateModelRequest,
+        decode_audit_response, decode_resolve_config_response, ProtoCompilePoliciesRequest,
+        ProtoConfigKeyDescriptor, ProtoConfigValue, ProtoEvaluateModelRequest,
+        ProtoPatchUserConfigRequest, ProtoResolveConfigRequest,
     };
     use engine::proto::{encode_model, ProtoMessage, ProtoModel};
     use std::collections::BTreeMap;
@@ -625,17 +484,22 @@ mod tests {
 
     #[test]
     fn ffi_abi_version_and_null_safety() {
-        assert_eq!(core_abi_version(), 2);
+        assert_eq!(core_abi_version(), 1);
 
-        let err = unsafe { take_string(core_validate_model_json(ptr::null())) }.unwrap_err();
+        let err = unsafe { take_bytes(core_model_textproto_to_proto(ptr::null())) }.unwrap_err();
         assert!(err.contains("null pointer"));
 
         let bytes_err = unsafe { take_bytes(core_validate_model_pb(ptr::null(), 8)) }.unwrap_err();
         assert!(bytes_err.contains("null pointer"));
 
-        let engine_null_err =
-            unsafe { take_bytes(core_policy_engine_audit_model_pb(ptr::null(), ptr::null(), 0)) }
-                .unwrap_err();
+        let engine_null_err = unsafe {
+            take_bytes(core_policy_engine_audit_model_pb(
+                ptr::null(),
+                ptr::null(),
+                0,
+            ))
+        }
+        .unwrap_err();
         assert!(engine_null_err.contains("null pointer"));
     }
 
@@ -655,7 +519,6 @@ mod tests {
 
         let model_pb = encode_model(&model);
 
-        // Proto -> Textproto -> Proto
         let txt_res = unsafe { core_model_proto_to_textproto(model_pb.as_ptr(), model_pb.len()) };
         let txt = unsafe { take_string(txt_res) }.unwrap();
         assert!(txt.contains("SENSITIVITY_RESTRICTED"));
@@ -672,7 +535,6 @@ mod tests {
         .unwrap();
         assert_eq!(txt, txt_again);
 
-        // Single-call `core_audit_model_pb`
         let req_bytes = ProtoEvaluateModelRequest {
             model: Some(ProtoModel::from(&model)),
             include_builtins: true,
@@ -690,7 +552,6 @@ mod tests {
             .iter()
             .any(|v| v.rule_id == "classification_security.unauthenticated_sensitive_flow"));
 
-        // Reusable `CorePolicyEngine*` handle
         let compile_bytes = ProtoCompilePoliciesRequest {
             include_builtins: true,
             extra_policies: BTreeMap::new(),
@@ -713,5 +574,82 @@ mod tests {
         .unwrap();
         unsafe { core_policy_engine_free(eng_res.handle) };
         assert_eq!(audit_bytes, handle_audit);
+    }
+
+    #[test]
+    fn ffi_resolve_and_patch_user_config_pb_roundtrip() {
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(2);
+        let temp_root = std::env::temp_dir().join(format!("sozu_ffi_cfg_{unique}"));
+        let ws_dir = temp_root.join("ws");
+        let user_delta = temp_root.join("user.toml");
+        std::fs::create_dir_all(ws_dir.join(".sozu")).unwrap();
+        std::fs::write(
+            ws_dir.join(".sozu/config.toml"),
+            "[ext]\ntheme = \"workspace_light\"\n",
+        )
+        .unwrap();
+
+        let ext_desc = ConfigKeyDescriptor::new("ext.theme", ConfigValue::String("dark".into()))
+            .ui_editable(true)
+            .with_env("SOZU_EXT_THEME");
+
+        let resolve_req = ProtoResolveConfigRequest {
+            workspace_dir: ws_dir.to_string_lossy().into_owned(),
+            base_config_path: String::new(),
+            user_base_path: String::new(),
+            user_delta_path: user_delta.to_string_lossy().into_owned(),
+            extension_descriptors: vec![ProtoConfigKeyDescriptor::from(&ext_desc)],
+            disable_env_overrides: true,
+        };
+        let req_pb = resolve_req.encode_to_vec();
+        let resp_pb =
+            unsafe { take_bytes(core_resolve_config_pb(req_pb.as_ptr(), req_pb.len())) }.unwrap();
+        let decoded = decode_resolve_config_response(&resp_pb).unwrap();
+        let theme_entry = decoded
+            .entries
+            .iter()
+            .find(|e| e.key == "ext.theme")
+            .unwrap();
+        assert_eq!(
+            theme_entry.effective_value,
+            ConfigValue::String("workspace_light".into())
+        );
+        assert!(matches!(theme_entry.source, SourceKind::Workspace(_)));
+
+        // Patch via `core_patch_user_config_pb`
+        let mut updates = BTreeMap::new();
+        updates.insert(
+            "ext.theme".to_string(),
+            ProtoConfigValue::from(&ConfigValue::String("user_custom".into())),
+        );
+        let patch_req = ProtoPatchUserConfigRequest {
+            context: Some(resolve_req),
+            updates,
+            reset_keys: Vec::new(),
+        };
+        let patch_pb = patch_req.encode_to_vec();
+        let patched_resp_pb =
+            unsafe { take_bytes(core_patch_user_config_pb(patch_pb.as_ptr(), patch_pb.len())) }
+                .unwrap();
+        let patched = decode_resolve_config_response(&patched_resp_pb).unwrap();
+        let updated_theme = patched
+            .entries
+            .iter()
+            .find(|e| e.key == "ext.theme")
+            .unwrap();
+        assert_eq!(
+            updated_theme.effective_value,
+            ConfigValue::String("user_custom".into())
+        );
+        assert_eq!(
+            updated_theme.inherited_value,
+            ConfigValue::String("workspace_light".into())
+        );
+        assert!(matches!(updated_theme.source, SourceKind::UserUiDelta(_)));
+
+        let _ = std::fs::remove_dir_all(&temp_root);
     }
 }

@@ -53,10 +53,7 @@ pub enum PastaStage {
 
 impl PastaStage {
     pub fn from_str_loose(raw: &str) -> Self {
-        let norm = raw
-            .trim()
-            .to_ascii_lowercase()
-            .replace('-', "_");
+        let norm = raw.trim().to_ascii_lowercase().replace('-', "_");
         let stripped = norm.strip_prefix("pasta_stage_").unwrap_or(&norm);
         match stripped {
             "1" | "stage_1" | "define_objectives" => Self::DefineObjectives,
@@ -90,10 +87,7 @@ pub enum StrideCategory {
 
 impl StrideCategory {
     pub fn from_str_loose(raw: &str) -> Option<Self> {
-        let norm = raw
-            .trim()
-            .to_ascii_lowercase()
-            .replace(['-', ' '], "_");
+        let norm = raw.trim().to_ascii_lowercase().replace(['-', ' '], "_");
         let stripped = norm.strip_prefix("stride_category_").unwrap_or(&norm);
         match stripped {
             "s" | "spoofing" => Some(Self::Spoofing),
@@ -176,9 +170,11 @@ impl ApplicationMeta {
 
     pub fn merge_from_catalog(&mut self, catalog: &Self) {
         self.stride.extend(catalog.stride.iter().copied());
-        self.png_personas.extend(catalog.png_personas.iter().cloned());
+        self.png_personas
+            .extend(catalog.png_personas.iter().cloned());
         self.cwe.extend(catalog.cwe.iter().cloned());
-        self.mitre_attack.extend(catalog.mitre_attack.iter().cloned());
+        self.mitre_attack
+            .extend(catalog.mitre_attack.iter().cloned());
         self.capec.extend(catalog.capec.iter().cloned());
         if self.remediation.is_empty() && !catalog.remediation.is_empty() {
             self.remediation = catalog.remediation.clone();
@@ -278,7 +274,9 @@ pub struct ViolationMetadata {
 
 impl ViolationMetadata {
     pub fn is_empty(&self) -> bool {
-        self.application.as_ref().is_none_or(ApplicationMeta::is_empty)
+        self.application
+            .as_ref()
+            .is_none_or(ApplicationMeta::is_empty)
             && self.privacy.as_ref().is_none_or(PrivacyMeta::is_empty)
             && self
                 .governance_risk
@@ -473,8 +471,8 @@ impl Sha256 {
     const fn new() -> Self {
         Self {
             state: [
-                0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c,
-                0x1f83d9ab, 0x5be0cd19,
+                0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
+                0x5be0cd19,
             ],
             buffer: [0u8; 64],
             buffer_len: 0,

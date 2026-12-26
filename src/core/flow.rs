@@ -134,7 +134,9 @@ impl Flow {
     }
 
     pub fn with_category(mut self, value: i32, label: impl Into<String>) -> Self {
-        self.attributes.categories.push(FlowCategory::new(value, label));
+        self.attributes
+            .categories
+            .push(FlowCategory::new(value, label));
         self
     }
 

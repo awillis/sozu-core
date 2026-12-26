@@ -35,11 +35,7 @@ pub struct NodeView {
 }
 
 impl NodeView {
-    fn from_node(
-        node: &Node,
-        effective: &Classification,
-        enclosing: &BTreeSet<String>,
-    ) -> Self {
+    fn from_node(node: &Node, effective: &Classification, enclosing: &BTreeSet<String>) -> Self {
         Self {
             id: node.id.clone(),
             name: node.name.clone(),
@@ -78,11 +74,7 @@ pub struct FlowView {
 }
 
 impl FlowView {
-    fn from_flow(
-        flow: &Flow,
-        effective: &Classification,
-        crossed: Vec<String>,
-    ) -> Self {
+    fn from_flow(flow: &Flow, effective: &Classification, crossed: Vec<String>) -> Self {
         Self {
             id: flow.id.clone(),
             name: flow.name.clone(),
@@ -269,9 +261,7 @@ impl PolicyInput {
             .nodes
             .iter()
             .map(|n| {
-                let eff = node_eff
-                    .get(&n.id)
-                    .unwrap_or(&n.attributes.classification);
+                let eff = node_eff.get(&n.id).unwrap_or(&n.attributes.classification);
                 let enc = enclosing_boundaries_for_ids(&n.boundary_ids, &boundary_ancestors);
                 endpoint_enclosing.insert(n.id.clone(), enc.clone());
                 inbound_flows.entry(n.id.clone()).or_default();
