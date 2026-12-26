@@ -43,6 +43,9 @@ void core_bytes_result_free(CoreBytesResult result);
 void core_engine_error_free(char *error);
 void core_policy_engine_free(CorePolicyEngine *engine);
 
+/* Pure-Rust Hashing Utilities (Additive, ABI v1) */
+uint64_t core_farmhash64(const uint8_t *data, size_t len);
+
 /* Protobuf-First Graph Validation & Classification Propagation */
 CoreBytesResult core_validate_model_pb(const uint8_t *data, size_t len);
 CoreBytesResult core_validate_diagram_pb(const uint8_t *data, size_t len);

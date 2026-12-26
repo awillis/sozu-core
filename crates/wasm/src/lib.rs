@@ -82,3 +82,8 @@ pub fn resolve_config_pb(req_bytes: &[u8]) -> Result<Vec<u8>, JsValue> {
 pub fn patch_user_config_pb(req_bytes: &[u8]) -> Result<Vec<u8>, JsValue> {
     facade::patch_user_config_pb(req_bytes).map_err(to_js_err)
 }
+
+#[wasm_bindgen]
+pub fn farmhash64(data: &[u8]) -> u64 {
+    farmhash::hash64(data)
+}

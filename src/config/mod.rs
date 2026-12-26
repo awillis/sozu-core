@@ -420,11 +420,8 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn atomic_filesystem_sparse_user_delta_roundtrip() {
-        let unique = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(1);
-        let fake_home = std::env::temp_dir().join(format!("sozu_cfg_test_{unique}"));
+        let temp_dir = tempfile::tempdir().expect("tempdir");
+        let fake_home = temp_dir.path();
         let workspace_dir = fake_home.join("workspace");
         std::fs::create_dir_all(workspace_dir.join(".sozu")).expect("mkdir workspace");
         std::fs::write(
@@ -470,7 +467,5 @@ mod tests {
         assert_eq!(reset.config.core.policy.severity_threshold, "error");
         let raw_after_reset = std::fs::read_to_string(&user_toml).expect("read reset user.toml");
         assert!(!raw_after_reset.contains("severity_threshold"));
-
-        let _ = std::fs::remove_dir_all(&fake_home);
     }
 }

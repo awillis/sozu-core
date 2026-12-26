@@ -455,7 +455,7 @@ fn remove_dotted_key(table: &mut toml::Table, parts: &[&str]) -> bool {
     table.is_empty()
 }
 
-/// Performs an atomic sparse write (`temp file` + `sync_all` + `rename`) to `target_path`.
+/// Performs an atomic sparse write (`NamedTempFile` + `sync_all` + `persist`) to `target_path`.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn write_sparse_user_delta_atomic(
     target_path: &Path,
@@ -464,9 +464,6 @@ pub fn write_sparse_user_delta_atomic(
     reset_keys: &[String],
 ) -> Result<(), ConfigError> {
     use std::io::Write;
-    use std::sync::atomic::{AtomicU64, Ordering};
-
-    static TMP_SEQ: AtomicU64 = AtomicU64::new(1);
 
     if let Some(home) = required_home {
         if !is_strictly_inside_home(target_path, home) {
@@ -502,33 +499,23 @@ pub fn write_sparse_user_delta_atomic(
     let existing = FsConfigLoader.read_to_string(target_path)?;
     let rendered = apply_sparse_toml_edits(existing.as_deref(), target_path, updates, reset_keys)?;
 
-    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
-    let pid = std::process::id();
-    let file_name = target_path
-        .file_name()
-        .and_then(|s| s.to_str())
-        .unwrap_or("user.toml");
-    let tmp_path = parent.join(format!(".{file_name}.tmp.{pid}.{seq}"));
-
-    let write_res = (|| -> Result<(), std::io::Error> {
-        let mut file = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&tmp_path)?;
-        file.write_all(rendered.as_bytes())?;
-        file.sync_all()?;
-        drop(file);
-        std::fs::rename(&tmp_path, target_path)?;
-        Ok(())
-    })();
-
-    if let Err(err) = write_res {
-        let _ = std::fs::remove_file(&tmp_path);
-        return Err(ConfigError::Io {
+    let mut tmp = tempfile::Builder::new()
+        .prefix(".user.toml.tmp.")
+        .tempfile_in(parent)
+        .map_err(|e| ConfigError::Io {
             path: target_path.to_path_buf(),
-            message: err.to_string(),
-        });
-    }
+            message: e.to_string(),
+        })?;
+    tmp.write_all(rendered.as_bytes())
+        .and_then(|()| tmp.as_file().sync_all())
+        .map_err(|e| ConfigError::Io {
+            path: target_path.to_path_buf(),
+            message: e.to_string(),
+        })?;
+    tmp.persist(target_path).map_err(|e| ConfigError::Io {
+        path: target_path.to_path_buf(),
+        message: e.error.to_string(),
+    })?;
 
     Ok(())
 }

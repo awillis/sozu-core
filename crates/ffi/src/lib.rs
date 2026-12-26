@@ -197,6 +197,21 @@ pub unsafe extern "C" fn core_policy_engine_free(engine: *mut CorePolicyEngine) 
 // Protobuf-First (`*_pb`) & Canonical `textproto` C-ABI Entry Points
 // ============================================================================
 
+/// Computes pure-Rust FarmHash64 over `data[..len]`.
+/// Guards `len == 0` and null pointers by hashing `&[]` with zero UB.
+/// Additive export keeping `CORE_ABI_VERSION == 1`.
+///
+/// # Safety
+/// If `len > 0` and `data` is non-null, `data` must point to `len` valid readable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn core_farmhash64(data: *const u8, len: usize) -> u64 {
+    if len == 0 || data.is_null() {
+        return farmhash::hash64(&[]);
+    }
+    let slice = unsafe { slice::from_raw_parts(data, len) };
+    farmhash::hash64(slice)
+}
+
 /// Validates `model.Model` wire bytes and returns `GraphIssueList` wire bytes.
 ///
 /// # Safety
@@ -577,12 +592,22 @@ mod tests {
     }
 
     #[test]
+    fn ffi_farmhash64_handles_empty_null_and_bytes() {
+        let empty_null = unsafe { core_farmhash64(ptr::null(), 0) };
+        let non_zero_null = unsafe { core_farmhash64(ptr::null(), 16) };
+        let empty_slice = farmhash::hash64(&[]);
+        assert_eq!(empty_null, empty_slice);
+        assert_eq!(non_zero_null, empty_slice);
+
+        let sample = b"sozu-model-id";
+        let got = unsafe { core_farmhash64(sample.as_ptr(), sample.len()) };
+        assert_eq!(got, farmhash::hash64(sample));
+    }
+
+    #[test]
     fn ffi_resolve_and_patch_user_config_pb_roundtrip() {
-        let unique = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(2);
-        let temp_root = std::env::temp_dir().join(format!("sozu_ffi_cfg_{unique}"));
+        let temp_dir = tempfile::tempdir().unwrap();
+        let temp_root = temp_dir.path();
         let ws_dir = temp_root.join("ws");
         let user_delta = temp_root.join("user.toml");
         std::fs::create_dir_all(ws_dir.join(".sozu")).unwrap();
@@ -649,7 +674,5 @@ mod tests {
             ConfigValue::String("workspace_light".into())
         );
         assert!(matches!(updated_theme.source, SourceKind::UserUiDelta(_)));
-
-        let _ = std::fs::remove_dir_all(&temp_root);
     }
 }
