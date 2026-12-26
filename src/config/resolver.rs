@@ -1,7 +1,9 @@
 //! Layered configuration resolver, per-key provenance tracker, and sparse UI delta patcher.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+#[cfg(not(target_arch = "wasm32"))]
+use std::path::Path;
+use std::path::PathBuf;
 
 use crate::config::loader::{
     apply_sparse_toml_edits, discover_config_paths, load_toml_layer_with_extends,
