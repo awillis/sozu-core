@@ -302,6 +302,125 @@ pub struct PatchUserConfigRequest {
     #[prost(string, repeated, tag = "3")]
     pub reset_keys: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SozuStencilDefinition {
+    #[prost(string, tag = "1")]
+    pub library_id: ::prost::alloc::string::String,
+    #[prost(string, tag = "2")]
+    pub stencil_id: ::prost::alloc::string::String,
+    /// "node" | "flow" | "boundary" | "container"
+    #[prost(string, tag = "3")]
+    pub kind: ::prost::alloc::string::String,
+    #[prost(string, tag = "4")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(string, tag = "5")]
+    pub description: ::prost::alloc::string::String,
+    #[prost(string, tag = "6")]
+    pub default_node_type: ::prost::alloc::string::String,
+    #[prost(bytes = "vec", tag = "7")]
+    pub default_classification_pb: ::prost::alloc::vec::Vec<u8>,
+    #[prost(string, tag = "8")]
+    pub icon_ref: ::prost::alloc::string::String,
+    #[prost(string, tag = "9")]
+    pub metadata_json: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SozuStencilLibrary {
+    #[prost(string, tag = "1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag = "2")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(string, tag = "3")]
+    pub version: ::prost::alloc::string::String,
+    #[prost(string, tag = "4")]
+    pub source_uri: ::prost::alloc::string::String,
+    #[prost(string, tag = "5")]
+    pub description: ::prost::alloc::string::String,
+    #[prost(bool, tag = "6")]
+    pub is_builtin: bool,
+    #[prost(string, tag = "7")]
+    pub sha256: ::prost::alloc::string::String,
+    #[prost(bytes = "vec", tag = "8")]
+    pub manifest_pb: ::prost::alloc::vec::Vec<u8>,
+    #[prost(string, tag = "9")]
+    pub alias: ::prost::alloc::string::String,
+    #[prost(bool, tag = "10")]
+    pub enabled: bool,
+    #[prost(int32, tag = "11")]
+    pub sort_order: i32,
+    #[prost(int64, tag = "12")]
+    pub created_at_ms: i64,
+    #[prost(message, repeated, tag = "13")]
+    pub definitions: ::prost::alloc::vec::Vec<SozuStencilDefinition>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SozuClientBlob {
+    #[prost(string, tag = "1")]
+    pub namespace: ::prost::alloc::string::String,
+    /// "model" | "diagram" | "entity" | "library"
+    #[prost(string, tag = "2")]
+    pub scope_kind: ::prost::alloc::string::String,
+    #[prost(string, tag = "3")]
+    pub scope_id: ::prost::alloc::string::String,
+    #[prost(string, tag = "4")]
+    pub key: ::prost::alloc::string::String,
+    #[prost(string, tag = "5")]
+    pub content_type: ::prost::alloc::string::String,
+    /// "utf8" | "raw"
+    #[prost(string, tag = "6")]
+    pub encoding: ::prost::alloc::string::String,
+    #[prost(bytes = "vec", tag = "7")]
+    pub payload: ::prost::alloc::vec::Vec<u8>,
+    #[prost(int64, tag = "8")]
+    pub updated_at_ms: i64,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SozuDocument {
+    #[prost(message, optional, tag = "1")]
+    pub model: ::core::option::Option<super::super::super::model::Model>,
+    #[prost(message, repeated, tag = "2")]
+    pub stencil_libraries: ::prost::alloc::vec::Vec<SozuStencilLibrary>,
+    #[prost(message, repeated, tag = "3")]
+    pub client_blobs: ::prost::alloc::vec::Vec<SozuClientBlob>,
+    #[prost(string, tag = "4")]
+    pub producer: ::prost::alloc::string::String,
+    #[prost(string, tag = "5")]
+    pub content_sha256: ::prost::alloc::string::String,
+    #[prost(int64, tag = "6")]
+    pub created_at_ms: i64,
+    #[prost(int64, tag = "7")]
+    pub updated_at_ms: i64,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SaveSozuRequest {
+    #[prost(message, optional, tag = "1")]
+    pub document: ::core::option::Option<SozuDocument>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct SozuFileSummary {
+    #[prost(string, tag = "1")]
+    pub format_id: ::prost::alloc::string::String,
+    #[prost(uint32, tag = "2")]
+    pub container_version: u32,
+    #[prost(string, tag = "3")]
+    pub model_id: ::prost::alloc::string::String,
+    #[prost(string, tag = "4")]
+    pub model_name: ::prost::alloc::string::String,
+    #[prost(string, tag = "5")]
+    pub content_sha256: ::prost::alloc::string::String,
+    #[prost(string, tag = "6")]
+    pub producer: ::prost::alloc::string::String,
+    #[prost(uint32, tag = "7")]
+    pub diagram_count: u32,
+    #[prost(uint32, tag = "8")]
+    pub stencil_library_count: u32,
+    #[prost(uint32, tag = "9")]
+    pub client_blob_count: u32,
+    #[prost(int64, tag = "10")]
+    pub created_at_ms: i64,
+    #[prost(int64, tag = "11")]
+    pub updated_at_ms: i64,
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]
 pub enum IssueCode {

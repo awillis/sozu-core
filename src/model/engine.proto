@@ -268,3 +268,72 @@ message PatchUserConfigRequest {
   map<string, ConfigValue> updates = 2;
   repeated string reset_keys = 3;
 }
+
+// --- Portable Single-Model `.sozu` SQLite Document Envelopes ---
+
+message SozuStencilDefinition {
+  string library_id = 1;
+  string stencil_id = 2;
+  string kind = 3; // "node" | "flow" | "boundary" | "container"
+  string name = 4;
+  string description = 5;
+  string default_node_type = 6;
+  bytes default_classification_pb = 7;
+  string icon_ref = 8;
+  string metadata_json = 9;
+}
+
+message SozuStencilLibrary {
+  string id = 1;
+  string name = 2;
+  string version = 3;
+  string source_uri = 4;
+  string description = 5;
+  bool is_builtin = 6;
+  string sha256 = 7;
+  bytes manifest_pb = 8;
+  string alias = 9;
+  bool enabled = 10;
+  int32 sort_order = 11;
+  int64 created_at_ms = 12;
+  repeated SozuStencilDefinition definitions = 13;
+}
+
+message SozuClientBlob {
+  string namespace = 1;
+  string scope_kind = 2; // "model" | "diagram" | "entity" | "library"
+  string scope_id = 3;
+  string key = 4;
+  string content_type = 5;
+  string encoding = 6; // "utf8" | "raw"
+  bytes payload = 7;
+  int64 updated_at_ms = 8;
+}
+
+message SozuDocument {
+  model.Model model = 1;
+  repeated SozuStencilLibrary stencil_libraries = 2;
+  repeated SozuClientBlob client_blobs = 3;
+  string producer = 4;
+  string content_sha256 = 5;
+  int64 created_at_ms = 6;
+  int64 updated_at_ms = 7;
+}
+
+message SaveSozuRequest {
+  SozuDocument document = 1;
+}
+
+message SozuFileSummary {
+  string format_id = 1;
+  uint32 container_version = 2;
+  string model_id = 3;
+  string model_name = 4;
+  string content_sha256 = 5;
+  string producer = 6;
+  uint32 diagram_count = 7;
+  uint32 stencil_library_count = 8;
+  uint32 client_blob_count = 9;
+  int64 created_at_ms = 10;
+  int64 updated_at_ms = 11;
+}

@@ -454,6 +454,101 @@ pub unsafe extern "C" fn core_patch_user_config_pb(
     })
 }
 
+// ============================================================================
+// Portable Single-Model `.sozu` SQLite Container (Opt-In `sqlite` Feature, ABI v1)
+// ============================================================================
+
+/// Saves a `SaveSozuRequest` Protobuf envelope to `path_utf8`, returning `SozuFileSummary` bytes.
+///
+/// # Safety
+/// `path_utf8` must be a valid null-terminated UTF-8 string (or null), and if `len > 0`,
+/// `req_pb` must point to `len` valid readable bytes.
+#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+#[no_mangle]
+pub unsafe extern "C" fn core_sozu_save_file_pb(
+    path_utf8: *const c_char,
+    req_pb: *const u8,
+    len: usize,
+) -> CoreBytesResult {
+    wrap_bytes(|| {
+        let path = unsafe { read_required_str(path_utf8, "path_utf8")? };
+        let bytes = read_bytes(req_pb, len)?;
+        engine::sqlite::save_sozu_file_pb(std::path::Path::new(path), bytes)
+            .map_err(|e| e.to_string())
+    })
+}
+
+/// Loads a `.sozu` file at `path_utf8` and returns `SozuDocument` wire bytes.
+///
+/// # Safety
+/// `path_utf8` must be a valid null-terminated UTF-8 string (or null).
+#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+#[no_mangle]
+pub unsafe extern "C" fn core_sozu_load_file_pb(path_utf8: *const c_char) -> CoreBytesResult {
+    wrap_bytes(|| {
+        let path = unsafe { read_required_str(path_utf8, "path_utf8")? };
+        engine::sqlite::load_sozu_file_pb(std::path::Path::new(path)).map_err(|e| e.to_string())
+    })
+}
+
+/// Inspects a `.sozu` file header/metadata and returns `SozuFileSummary` wire bytes.
+///
+/// # Safety
+/// `path_utf8` must be a valid null-terminated UTF-8 string (or null).
+#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+#[no_mangle]
+pub unsafe extern "C" fn core_sozu_inspect_file_pb(path_utf8: *const c_char) -> CoreBytesResult {
+    wrap_bytes(|| {
+        let path = unsafe { read_required_str(path_utf8, "path_utf8")? };
+        engine::sqlite::inspect_sozu_file_pb(std::path::Path::new(path)).map_err(|e| e.to_string())
+    })
+}
+
+/// Validates a `.sozu` file (magic, `application_id`, `user_version`, FKs, and graph integrity).
+///
+/// # Safety
+/// `path_utf8` must be a valid null-terminated UTF-8 string (or null).
+#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+#[no_mangle]
+pub unsafe extern "C" fn core_sozu_validate_file_pb(path_utf8: *const c_char) -> CoreBytesResult {
+    wrap_bytes(|| {
+        let path = unsafe { read_required_str(path_utf8, "path_utf8")? };
+        engine::sqlite::validate_sozu_file_pb(std::path::Path::new(path)).map_err(|e| e.to_string())
+    })
+}
+
+/// Exports a `SaveSozuRequest` Protobuf envelope directly into raw `.sozu` SQLite bytes.
+///
+/// # Safety
+/// If `len > 0`, `req_pb` must point to `len` valid readable bytes.
+#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+#[no_mangle]
+pub unsafe extern "C" fn core_sozu_export_bytes_pb(
+    req_pb: *const u8,
+    len: usize,
+) -> CoreBytesResult {
+    wrap_bytes(|| {
+        let bytes = read_bytes(req_pb, len)?;
+        engine::sqlite::export_sozu_bytes_pb(bytes).map_err(|e| e.to_string())
+    })
+}
+
+/// Imports raw `.sozu` SQLite bytes and returns `SozuDocument` wire bytes.
+///
+/// # Safety
+/// If `len > 0`, `sqlite_bytes` must point to `len` valid readable bytes.
+#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+#[no_mangle]
+pub unsafe extern "C" fn core_sozu_import_bytes_pb(
+    sqlite_bytes: *const u8,
+    len: usize,
+) -> CoreBytesResult {
+    wrap_bytes(|| {
+        let bytes = read_bytes(sqlite_bytes, len)?;
+        engine::sqlite::import_sozu_bytes_pb(bytes).map_err(|e| e.to_string())
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

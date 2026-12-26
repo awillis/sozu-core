@@ -76,6 +76,14 @@ CoreBytesResult core_diagram_textproto_to_proto(const char *text_ptr);
 CoreBytesResult core_resolve_config_pb(const uint8_t *req_data, size_t req_len);
 CoreBytesResult core_patch_user_config_pb(const uint8_t *req_data, size_t req_len);
 
+/* Portable Single-Model .sozu SQLite Container (Additive, ABI v1, requires `sqlite` feature) */
+CoreBytesResult core_sozu_save_file_pb(const char *path_utf8, const uint8_t *req_pb, size_t len);
+CoreBytesResult core_sozu_load_file_pb(const char *path_utf8);
+CoreBytesResult core_sozu_inspect_file_pb(const char *path_utf8);
+CoreBytesResult core_sozu_validate_file_pb(const char *path_utf8);
+CoreBytesResult core_sozu_export_bytes_pb(const uint8_t *req_pb, size_t len);
+CoreBytesResult core_sozu_import_bytes_pb(const uint8_t *sqlite_bytes, size_t len);
+
 #ifdef __cplusplus
 }
 #endif

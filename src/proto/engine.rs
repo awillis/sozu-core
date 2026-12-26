@@ -158,7 +158,10 @@ pub use super::generated::sozu::engine::v1::{
     ResolveConfigRequest as ProtoResolveConfigRequest,
     ResolveConfigResponse as ProtoResolveConfigResponse,
     ResolvedConfigEntry as ProtoResolvedConfigEntry,
-    RuleMetadataCatalog as ProtoRuleMetadataCatalog, ViolationMetadata as ProtoViolationMetadata,
+    RuleMetadataCatalog as ProtoRuleMetadataCatalog, SaveSozuRequest as ProtoSaveSozuRequest,
+    SozuClientBlob as ProtoSozuClientBlob, SozuDocument as ProtoSozuDocument,
+    SozuFileSummary as ProtoSozuFileSummary, SozuStencilDefinition as ProtoSozuStencilDefinition,
+    SozuStencilLibrary as ProtoSozuStencilLibrary, ViolationMetadata as ProtoViolationMetadata,
 };
 
 // --- Conversions ---

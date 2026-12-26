@@ -8,6 +8,11 @@ description = "Protobuf-first C-ABI FFI bridge for sozu-core"
 [lib]
 crate-type = ["cdylib", "staticlib", "rlib"]
 
+[features]
+default = []
+sqlite = ["engine/sqlite"]
+sqlite-bundled = ["engine/sqlite-bundled"]
+
 [dependencies]
 engine = { package = "sozu-core", path = "../.." }
 farmhash = "1.1.5"
