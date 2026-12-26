@@ -18,7 +18,7 @@ use crate::core::finding::{
 };
 use crate::graph::{GraphIssue, IssueCode};
 use crate::model::{Diagram, Model};
-use crate::proto::{ProtoClassification, ProtoDiagram, ProtoError, ProtoModel};
+use crate::proto::{ProtoClassification, ProtoError};
 
 // --- Enumerations (tag-matched to src/model/engine.proto) ---
 
@@ -138,299 +138,28 @@ define_proto_enum! {
 
 // --- Messages (tag-matched to src/model/engine.proto) ---
 
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoGraphIssue {
-    #[prost(enumeration = "ProtoIssueCode", tag = "1")]
-    pub code: i32,
-    #[prost(string, tag = "2")]
-    pub diagram_id: String,
-    #[prost(string, tag = "3")]
-    pub entity_id: String,
-    #[prost(string, tag = "4")]
-    pub message: String,
-}
+// --- Messages (re-exported from committed `prost-build` generated `src/proto/generated/sozu.engine.v1.rs`) ---
 
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoGraphIssueList {
-    #[prost(message, repeated, tag = "1")]
-    pub issues: Vec<ProtoGraphIssue>,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoApplicationMeta {
-    #[prost(enumeration = "ProtoStrideCategory", repeated, tag = "1")]
-    pub stride: Vec<i32>,
-    #[prost(string, repeated, tag = "2")]
-    pub png_personas: Vec<String>,
-    #[prost(string, repeated, tag = "3")]
-    pub cwe: Vec<String>,
-    #[prost(string, repeated, tag = "4")]
-    pub mitre_attack: Vec<String>,
-    #[prost(string, repeated, tag = "5")]
-    pub capec: Vec<String>,
-    #[prost(string, tag = "6")]
-    pub remediation: String,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoPrivacyMeta {
-    #[prost(enumeration = "ProtoLinddunCategory", repeated, tag = "1")]
-    pub linddun: Vec<i32>,
-    #[prost(string, repeated, tag = "2")]
-    pub jurisdictions: Vec<String>,
-    #[prost(string, tag = "3")]
-    pub ttl_impact: String,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoGovernanceRiskMeta {
-    #[prost(enumeration = "ProtoPastaStage", tag = "1")]
-    pub pasta_stage: i32,
-    #[prost(string, tag = "2")]
-    pub domain: String,
-    #[prost(string, repeated, tag = "3")]
-    pub objectives: Vec<String>,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoComplianceMeta {
-    #[prost(string, repeated, tag = "1")]
-    pub controls: Vec<String>,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoViolationMetadata {
-    #[prost(message, optional, tag = "1")]
-    pub application: Option<ProtoApplicationMeta>,
-    #[prost(message, optional, tag = "2")]
-    pub privacy: Option<ProtoPrivacyMeta>,
-    #[prost(message, optional, tag = "3")]
-    pub governance_risk: Option<ProtoGovernanceRiskMeta>,
-    #[prost(message, optional, tag = "4")]
-    pub compliance: Option<ProtoComplianceMeta>,
-    #[prost(btree_map = "string, string", tag = "5")]
-    pub tags: BTreeMap<String, String>,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoRuleMetadataCatalog {
-    #[prost(btree_map = "string, message", tag = "1")]
-    pub rules: BTreeMap<String, ProtoViolationMetadata>,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoPolicyViolation {
-    #[prost(string, tag = "1")]
-    pub rule_id: String,
-    #[prost(string, tag = "2")]
-    pub package: String,
-    #[prost(string, tag = "3")]
-    pub diagram_id: String,
-    #[prost(string, tag = "4")]
-    pub entity_id: String,
-    #[prost(enumeration = "ProtoSeverity", tag = "5")]
-    pub severity: i32,
-    #[prost(string, tag = "6")]
-    pub message: String,
-    #[prost(string, tag = "7")]
-    pub fingerprint: String,
-    #[prost(message, optional, tag = "8")]
-    pub metadata: Option<ProtoViolationMetadata>,
-    #[prost(string, repeated, tag = "9")]
-    pub related_entity_ids: Vec<String>,
-    #[prost(string, repeated, tag = "10")]
-    pub crossed_boundary_ids: Vec<String>,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoPolicyViolationList {
-    #[prost(message, repeated, tag = "1")]
-    pub violations: Vec<ProtoPolicyViolation>,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoPolicyMap {
-    #[prost(btree_map = "string, string", tag = "1")]
-    pub policies: BTreeMap<String, String>,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoCompilePoliciesRequest {
-    #[prost(bool, tag = "1")]
-    pub include_builtins: bool,
-    #[prost(btree_map = "string, string", tag = "2")]
-    pub extra_policies: BTreeMap<String, String>,
-    #[prost(message, optional, tag = "3")]
-    pub metadata_catalog: Option<ProtoRuleMetadataCatalog>,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoEvaluateModelRequest {
-    #[prost(message, optional, tag = "1")]
-    pub model: Option<ProtoModel>,
-    #[prost(bool, tag = "2")]
-    pub include_builtins: bool,
-    #[prost(btree_map = "string, string", tag = "3")]
-    pub extra_policies: BTreeMap<String, String>,
-    #[prost(message, optional, tag = "4")]
-    pub metadata_catalog: Option<ProtoRuleMetadataCatalog>,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoEvaluateDiagramRequest {
-    #[prost(message, optional, tag = "1")]
-    pub diagram: Option<ProtoDiagram>,
-    #[prost(bool, tag = "2")]
-    pub include_builtins: bool,
-    #[prost(btree_map = "string, string", tag = "3")]
-    pub extra_policies: BTreeMap<String, String>,
-    #[prost(message, optional, tag = "4")]
-    pub metadata_catalog: Option<ProtoRuleMetadataCatalog>,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoPropagateClassificationsResponse {
-    #[prost(btree_map = "string, message", tag = "1")]
-    pub node_classifications: BTreeMap<String, ProtoClassification>,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoDiagramClassifications {
-    #[prost(btree_map = "string, message", tag = "1")]
-    pub node_classifications: BTreeMap<String, ProtoClassification>,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoPropagateModelClassificationsResponse {
-    #[prost(btree_map = "string, message", tag = "1")]
-    pub diagrams: BTreeMap<String, ProtoDiagramClassifications>,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoAuditModelResponse {
-    #[prost(message, repeated, tag = "1")]
-    pub issues: Vec<ProtoGraphIssue>,
-    #[prost(message, repeated, tag = "2")]
-    pub violations: Vec<ProtoPolicyViolation>,
-}
-
-// --- Configuration Wire Messages (`sozu.engine.v1`) ---
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoConfigStringList {
-    #[prost(string, repeated, tag = "1")]
-    pub values: Vec<String>,
-}
-
-#[derive(Clone, PartialEq, prost::Oneof)]
-pub enum ProtoConfigValueKind {
-    #[prost(bool, tag = "1")]
-    BoolVal(bool),
-    #[prost(int64, tag = "2")]
-    IntVal(i64),
-    #[prost(double, tag = "3")]
-    FloatVal(f64),
-    #[prost(string, tag = "4")]
-    StringVal(String),
-    #[prost(message, tag = "5")]
-    StringListVal(ProtoConfigStringList),
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoConfigValue {
-    #[prost(oneof = "ProtoConfigValueKind", tags = "1, 2, 3, 4, 5")]
-    pub kind: Option<ProtoConfigValueKind>,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoConfigKeyDescriptor {
-    #[prost(string, tag = "1")]
-    pub key: String,
-    #[prost(enumeration = "ProtoConfigValueType", tag = "2")]
-    pub value_type: i32,
-    #[prost(message, optional, tag = "3")]
-    pub default_value: Option<ProtoConfigValue>,
-    #[prost(string, tag = "4")]
-    pub env_var: String,
-    #[prost(bool, tag = "5")]
-    pub ui_editable: bool,
-    #[prost(bool, tag = "6")]
-    pub secret: bool,
-    #[prost(string, tag = "7")]
-    pub description: String,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoResolvedConfigEntry {
-    #[prost(string, tag = "1")]
-    pub key: String,
-    #[prost(enumeration = "ProtoConfigValueType", tag = "2")]
-    pub value_type: i32,
-    #[prost(message, optional, tag = "3")]
-    pub effective_value: Option<ProtoConfigValue>,
-    #[prost(message, optional, tag = "4")]
-    pub inherited_value: Option<ProtoConfigValue>,
-    #[prost(enumeration = "ProtoConfigSourceKind", tag = "5")]
-    pub source_kind: i32,
-    #[prost(string, tag = "6")]
-    pub source_detail: String,
-    #[prost(bool, tag = "7")]
-    pub env_locked: bool,
-    #[prost(bool, tag = "8")]
-    pub ui_editable: bool,
-    #[prost(bool, tag = "9")]
-    pub secret: bool,
-    #[prost(string, tag = "10")]
-    pub description: String,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoConfigLayerPaths {
-    #[prost(string, tag = "1")]
-    pub system_path: String,
-    #[prost(string, tag = "2")]
-    pub workspace_path: String,
-    #[prost(string, tag = "3")]
-    pub user_base_path: String,
-    #[prost(string, tag = "4")]
-    pub user_delta_path: String,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoResolveConfigRequest {
-    #[prost(string, tag = "1")]
-    pub workspace_dir: String,
-    #[prost(string, tag = "2")]
-    pub base_config_path: String,
-    #[prost(string, tag = "3")]
-    pub user_base_path: String,
-    #[prost(string, tag = "4")]
-    pub user_delta_path: String,
-    #[prost(message, repeated, tag = "5")]
-    pub extension_descriptors: Vec<ProtoConfigKeyDescriptor>,
-    #[prost(bool, tag = "6")]
-    pub disable_env_overrides: bool,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoResolveConfigResponse {
-    #[prost(message, repeated, tag = "1")]
-    pub entries: Vec<ProtoResolvedConfigEntry>,
-    #[prost(message, optional, tag = "2")]
-    pub layer_paths: Option<ProtoConfigLayerPaths>,
-    #[prost(string, repeated, tag = "3")]
-    pub diagnostics: Vec<String>,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoPatchUserConfigRequest {
-    #[prost(message, optional, tag = "1")]
-    pub context: Option<ProtoResolveConfigRequest>,
-    #[prost(btree_map = "string, message", tag = "2")]
-    pub updates: BTreeMap<String, ProtoConfigValue>,
-    #[prost(string, repeated, tag = "3")]
-    pub reset_keys: Vec<String>,
-}
+pub use super::generated::sozu::engine::v1::{
+    config_value::Kind as ProtoConfigValueKind, ApplicationMeta as ProtoApplicationMeta,
+    AuditModelResponse as ProtoAuditModelResponse,
+    CompilePoliciesRequest as ProtoCompilePoliciesRequest, ComplianceMeta as ProtoComplianceMeta,
+    ConfigKeyDescriptor as ProtoConfigKeyDescriptor, ConfigLayerPaths as ProtoConfigLayerPaths,
+    ConfigStringList as ProtoConfigStringList, ConfigValue as ProtoConfigValue,
+    DiagramClassifications as ProtoDiagramClassifications,
+    EvaluateDiagramRequest as ProtoEvaluateDiagramRequest,
+    EvaluateModelRequest as ProtoEvaluateModelRequest,
+    GovernanceRiskMeta as ProtoGovernanceRiskMeta, GraphIssue as ProtoGraphIssue,
+    GraphIssueList as ProtoGraphIssueList, PatchUserConfigRequest as ProtoPatchUserConfigRequest,
+    PolicyMap as ProtoPolicyMap, PolicyViolation as ProtoPolicyViolation,
+    PolicyViolationList as ProtoPolicyViolationList, PrivacyMeta as ProtoPrivacyMeta,
+    PropagateClassificationsResponse as ProtoPropagateClassificationsResponse,
+    PropagateModelClassificationsResponse as ProtoPropagateModelClassificationsResponse,
+    ResolveConfigRequest as ProtoResolveConfigRequest,
+    ResolveConfigResponse as ProtoResolveConfigResponse,
+    ResolvedConfigEntry as ProtoResolvedConfigEntry,
+    RuleMetadataCatalog as ProtoRuleMetadataCatalog, ViolationMetadata as ProtoViolationMetadata,
+};
 
 // --- Conversions ---
 

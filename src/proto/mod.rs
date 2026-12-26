@@ -3,9 +3,12 @@
 //! Implemented directly with `prost` derive macros and declarative conversion macros so
 //! builds do not require an external `protoc` binary across `x86_64`, `aarch64`, or `wasm32`.
 
+#![allow(deprecated)]
+
 #[macro_use]
 pub(crate) mod macros;
 pub mod engine;
+pub mod generated;
 pub mod textproto;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -193,279 +196,17 @@ define_proto_enum! {
     }
 }
 
-// --- Messages (tag-matched to src/model/model.proto) ---
+// --- Messages (re-exported from committed `prost-build` generated `src/proto/generated/model.rs`) ---
 
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoClassification {
-    #[prost(enumeration = "ProtoSensitivity", tag = "1")]
-    pub sensitivity: i32,
-    #[prost(enumeration = "ProtoIntegrity", tag = "2")]
-    pub integrity: i32,
-    #[prost(enumeration = "ProtoImpact", tag = "3")]
-    pub impact: i32,
-    #[prost(enumeration = "ProtoOrigin", tag = "4")]
-    pub origin: i32,
-    #[prost(enumeration = "ProtoTlp", tag = "5")]
-    pub tlp: i32,
-    #[prost(enumeration = "ProtoTtl", tag = "6")]
-    pub ttl: i32,
-    #[prost(string, repeated, tag = "7")]
-    pub caveats: Vec<String>,
-    #[prost(string, repeated, tag = "8")]
-    pub jurisdictions: Vec<String>,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoDiagramPort {
-    #[prost(string, tag = "1")]
-    pub id: String,
-    #[prost(string, tag = "2")]
-    pub name: String,
-    #[prost(enumeration = "ProtoPortDirection", tag = "3")]
-    pub direction: i32,
-    #[prost(string, tag = "4")]
-    pub internal_node_id: String,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoContainerPortBinding {
-    #[prost(string, tag = "1")]
-    pub container_port_id: String,
-    #[prost(string, tag = "2")]
-    pub parent_flow_id: String,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoFlowCategory {
-    #[prost(int32, tag = "1")]
-    pub value: i32,
-    #[prost(string, tag = "2")]
-    pub label: String,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoNodeAttributes {
-    #[prost(uint32, tag = "1")]
-    pub legacy_classification: u32,
-    #[prost(string, repeated, tag = "2")]
-    pub authorized_users: Vec<String>,
-    #[prost(string, tag = "3")]
-    pub description: String,
-    #[prost(btree_map = "string, string", tag = "4")]
-    pub custom: BTreeMap<String, String>,
-    #[prost(message, optional, tag = "5")]
-    pub classification: Option<ProtoClassification>,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoNode {
-    #[prost(string, tag = "1")]
-    pub id: String,
-    #[prost(string, tag = "2")]
-    pub name: String,
-    #[prost(enumeration = "ProtoNodeType", tag = "3")]
-    pub node_type: i32,
-    #[prost(message, optional, tag = "4")]
-    pub attributes: Option<ProtoNodeAttributes>,
-    #[prost(string, tag = "5")]
-    pub other_node_type: String,
-    #[prost(enumeration = "ProtoEntityProvenance", tag = "6")]
-    pub provenance: i32,
-    #[prost(string, repeated, tag = "7")]
-    pub external_resource_ids: Vec<String>,
-    #[prost(string, repeated, tag = "8")]
-    pub boundary_ids: Vec<String>,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoFlowAttributes {
-    #[prost(enumeration = "ProtoDirection", tag = "1")]
-    pub direction: i32,
-    #[prost(bool, tag = "2")]
-    pub auth_required: bool,
-    #[prost(string, repeated, tag = "3")]
-    pub authorized_users: Vec<String>,
-    #[prost(uint32, tag = "4")]
-    pub legacy_classification: u32,
-    #[prost(message, repeated, tag = "5")]
-    pub categories: Vec<ProtoFlowCategory>,
-    #[prost(string, tag = "6")]
-    pub description: String,
-    #[prost(btree_map = "string, string", tag = "7")]
-    pub custom: BTreeMap<String, String>,
-    #[prost(message, optional, tag = "8")]
-    pub classification: Option<ProtoClassification>,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoFlow {
-    #[prost(string, tag = "1")]
-    pub id: String,
-    #[prost(string, tag = "2")]
-    pub name: String,
-    #[prost(enumeration = "ProtoFlowType", tag = "3")]
-    pub flow_type: i32,
-    #[prost(string, tag = "4")]
-    pub source: String,
-    #[prost(string, tag = "5")]
-    pub target: String,
-    #[prost(message, optional, tag = "6")]
-    pub attributes: Option<ProtoFlowAttributes>,
-    #[prost(enumeration = "ProtoEntityProvenance", tag = "7")]
-    pub provenance: i32,
-    #[prost(string, repeated, tag = "8")]
-    pub external_resource_ids: Vec<String>,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoBoundaryAttributes {
-    #[prost(uint32, tag = "1")]
-    pub legacy_classification: u32,
-    #[prost(string, tag = "2")]
-    pub description: String,
-    #[prost(btree_map = "string, string", tag = "3")]
-    pub custom: BTreeMap<String, String>,
-    #[prost(message, optional, tag = "4")]
-    pub classification: Option<ProtoClassification>,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoBoundary {
-    #[prost(string, tag = "1")]
-    pub id: String,
-    #[prost(string, tag = "2")]
-    pub name: String,
-    #[prost(enumeration = "ProtoBoundaryType", tag = "3")]
-    pub boundary_type: i32,
-    #[prost(message, optional, tag = "4")]
-    pub attributes: Option<ProtoBoundaryAttributes>,
-    #[prost(string, tag = "5")]
-    pub parent_boundary_id: String,
-    #[prost(enumeration = "ProtoEntityProvenance", tag = "6")]
-    pub provenance: i32,
-    #[prost(string, repeated, tag = "7")]
-    pub external_resource_ids: Vec<String>,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoContainerStencil {
-    #[prost(string, tag = "1")]
-    pub id: String,
-    #[prost(string, tag = "2")]
-    pub name: String,
-    #[prost(string, tag = "3")]
-    pub description: String,
-    #[prost(string, tag = "4")]
-    pub target_diagram_id: String,
-    #[prost(uint32, tag = "5")]
-    pub legacy_classification: u32,
-    #[prost(btree_map = "string, string", tag = "6")]
-    pub custom: BTreeMap<String, String>,
-    #[prost(message, optional, tag = "7")]
-    pub classification: Option<ProtoClassification>,
-    #[prost(enumeration = "ProtoEntityProvenance", tag = "8")]
-    pub provenance: i32,
-    #[prost(string, repeated, tag = "9")]
-    pub external_resource_ids: Vec<String>,
-    #[prost(message, repeated, tag = "10")]
-    pub port_bindings: Vec<ProtoContainerPortBinding>,
-    #[prost(string, repeated, tag = "11")]
-    pub boundary_ids: Vec<String>,
-}
-
-#[derive(Clone, PartialEq, prost::Oneof)]
-pub enum ProtoRuleTarget {
-    #[prost(uint32, tag = "3")]
-    LegacyNodeClassification(u32),
-    #[prost(enumeration = "ProtoFlowType", tag = "4")]
-    FlowType(i32),
-    #[prost(int32, tag = "5")]
-    FlowCategory(i32),
-    #[prost(enumeration = "ProtoBoundaryType", tag = "6")]
-    BoundaryType(i32),
-    #[prost(message, tag = "7")]
-    NodeClassification(ProtoClassification),
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoGovernanceRule {
-    #[prost(enumeration = "ProtoRuleType", tag = "1")]
-    pub rule_type: i32,
-    #[prost(string, tag = "2")]
-    pub policy: String,
-    #[prost(oneof = "ProtoRuleTarget", tags = "3, 4, 5, 6, 7")]
-    pub target: Option<ProtoRuleTarget>,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoGovernance {
-    #[prost(enumeration = "ProtoLevel", tag = "1")]
-    pub level: i32,
-    #[prost(message, repeated, tag = "2")]
-    pub rules: Vec<ProtoGovernanceRule>,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoDiagram {
-    #[prost(string, tag = "1")]
-    pub id: String,
-    #[prost(string, tag = "2")]
-    pub name: String,
-    #[prost(string, tag = "3")]
-    pub description: String,
-    #[prost(uint32, tag = "4")]
-    pub legacy_classification: u32,
-    #[prost(message, repeated, tag = "5")]
-    pub nodes: Vec<ProtoNode>,
-    #[prost(message, repeated, tag = "6")]
-    pub flows: Vec<ProtoFlow>,
-    #[prost(message, repeated, tag = "7")]
-    pub boundaries: Vec<ProtoBoundary>,
-    #[prost(message, repeated, tag = "8")]
-    pub container_stencils: Vec<ProtoContainerStencil>,
-    #[prost(btree_map = "string, string", tag = "9")]
-    pub policies: BTreeMap<String, String>,
-    #[prost(message, repeated, tag = "10")]
-    pub governance: Vec<ProtoGovernance>,
-    #[prost(btree_map = "string, string", tag = "11")]
-    pub custom: BTreeMap<String, String>,
-    #[prost(message, optional, tag = "12")]
-    pub classification: Option<ProtoClassification>,
-    #[prost(message, repeated, tag = "13")]
-    pub ports: Vec<ProtoDiagramPort>,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoModel {
-    #[prost(string, tag = "1")]
-    pub id: String,
-    #[prost(string, tag = "2")]
-    pub name: String,
-    #[prost(string, tag = "3")]
-    pub description: String,
-    #[prost(uint32, tag = "4")]
-    pub legacy_classification: u32,
-    #[prost(message, repeated, tag = "5")]
-    pub diagrams: Vec<ProtoDiagram>,
-    #[prost(btree_map = "string, string", tag = "6")]
-    pub entry_points: BTreeMap<String, String>,
-    #[prost(btree_map = "string, string", tag = "7")]
-    pub policies: BTreeMap<String, String>,
-    #[prost(message, optional, tag = "8")]
-    pub classification: Option<ProtoClassification>,
-}
-
-#[derive(Clone, PartialEq, prost::Message)]
-pub struct ProtoTemplate {
-    #[prost(string, tag = "1")]
-    pub id: String,
-    #[prost(string, tag = "2")]
-    pub name: String,
-    #[prost(string, tag = "3")]
-    pub description: String,
-    #[prost(message, optional, tag = "4")]
-    pub model: Option<ProtoModel>,
-}
+pub use generated::model::{
+    governance_rule::Target as ProtoRuleTarget, Boundary as ProtoBoundary,
+    BoundaryAttributes as ProtoBoundaryAttributes, Classification as ProtoClassification,
+    ContainerPortBinding as ProtoContainerPortBinding, ContainerStencil as ProtoContainerStencil,
+    Diagram as ProtoDiagram, DiagramPort as ProtoDiagramPort, Flow as ProtoFlow,
+    FlowAttributes as ProtoFlowAttributes, FlowCategory as ProtoFlowCategory,
+    Governance as ProtoGovernance, GovernanceRule as ProtoGovernanceRule, Model as ProtoModel,
+    Node as ProtoNode, NodeAttributes as ProtoNodeAttributes, Template as ProtoTemplate,
+};
 
 // --- Conversions: Domain -> Proto ---
 
