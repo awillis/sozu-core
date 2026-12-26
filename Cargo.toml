@@ -1,6 +1,6 @@
 [package]
 name = "sozu-core"
-version = "0.1.3"
+version = "0.1.1"
 edition = "2021"
 license = "LGPL-3.0-only"
 description = "Core domain model, structured classification lattice, Protobuf/textproto serialization, DAG graph engine, layered TOML configuration, and embedded Rego policy engine"

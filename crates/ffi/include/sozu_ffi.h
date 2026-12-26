@@ -36,7 +36,7 @@ typedef struct CoreEngineResult {
     char *error;
 } CoreEngineResult;
 
-/* ABI Version (1 as of v0.1.3 Protobuf-first baseline) & Memory Management */
+/* ABI Version (1 — clean Protobuf-first baseline) & Memory Management */
 uint32_t core_abi_version(void);
 void core_string_result_free(CoreStringResult result);
 void core_bytes_result_free(CoreBytesResult result);

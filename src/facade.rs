@@ -35,7 +35,7 @@ use crate::proto::{
     encode_model, model_from_textproto, model_to_textproto, ProtoError,
 };
 
-/// Clean pre-release Protobuf-first C-ABI / wire schema baseline (`1` as of `v0.1.3`).
+/// Clean pre-release Protobuf-first C-ABI / wire schema baseline (`1`).
 pub const CORE_ABI_VERSION: u32 = 1;
 
 #[derive(Debug, Error)]
@@ -50,7 +50,7 @@ pub enum FacadeError {
     Config(#[from] ConfigError),
 }
 
-/// Returns the monotonic ABI version (`1` for the clean Protobuf-first `0.1.3` baseline).
+/// Returns the monotonic ABI version (`1` for the clean Protobuf-first baseline).
 pub const fn abi_version() -> u32 {
     CORE_ABI_VERSION
 }
