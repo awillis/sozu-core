@@ -617,7 +617,7 @@ checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
 
 [[package]]
 name = "sozu-core"
-version = "0.1.1"
+version = "0.1.3"
 dependencies = [
  "prost",
  "prost-build",
@@ -633,7 +633,7 @@ dependencies = [
 
 [[package]]
 name = "sozu-ffi"
-version = "0.1.1"
+version = "0.1.3"
 dependencies = [
  "farmhash",
  "sozu-core",
@@ -642,7 +642,7 @@ dependencies = [
 
 [[package]]
 name = "sozu-wasm"
-version = "0.1.1"
+version = "0.1.3"
 dependencies = [
  "farmhash",
  "sozu-core",

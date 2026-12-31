@@ -770,4 +770,95 @@ mod tests {
         );
         assert!(matches!(updated_theme.source, SourceKind::UserUiDelta(_)));
     }
+
+    #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+    #[test]
+    fn ffi_sozu_sqlite_file_and_bytes_roundtrip() {
+        use engine::proto::engine::{
+            decode_graph_issues, ProtoSaveSozuRequest, ProtoSozuClientBlob, ProtoSozuDocument,
+            ProtoSozuFileSummary, ProtoSozuStencilLibrary,
+        };
+        use engine::proto::{ProtoMessage, ProtoModel};
+
+        let dir = tempfile::tempdir().unwrap();
+        let file_path = dir.path().join("ffi_roundtrip.sozu");
+        let c_path = CString::new(file_path.to_str().unwrap()).unwrap();
+
+        let mut model = Model::new("m-ffi", "FFI SQLite Model");
+        let mut d = Diagram::new("d1", "Main");
+        d.add_node(Node::database("db", "DB"));
+        d.add_node(Node::server("api", "API"));
+        d.add_flow(Flow::data("f1", "Query", "api", "db").with_auth_required(true));
+        model.add_diagram(d);
+
+        let doc = ProtoSozuDocument {
+            model: Some(ProtoModel::from(&model)),
+            stencil_libraries: vec![ProtoSozuStencilLibrary {
+                id: "lib-core".into(),
+                name: "Core".into(),
+                version: "1.0.0".into(),
+                enabled: true,
+                ..Default::default()
+            }],
+            client_blobs: vec![ProtoSozuClientBlob {
+                namespace: "dev.sozu.studio".into(),
+                scope_kind: "model".into(),
+                key: "layout.textproto".into(),
+                content_type: "text/x-protobuf-text".into(),
+                encoding: "utf8".into(),
+                payload: b"layout{}".to_vec(),
+                ..Default::default()
+            }],
+            producer: "sozu-ffi-test/0.1.3".into(),
+            ..Default::default()
+        };
+        let req_pb = ProtoSaveSozuRequest {
+            document: Some(doc),
+        }
+        .encode_to_vec();
+
+        // 1. core_sozu_save_file_pb
+        let save_pb = unsafe {
+            take_bytes(core_sozu_save_file_pb(
+                c_path.as_ptr(),
+                req_pb.as_ptr(),
+                req_pb.len(),
+            ))
+        }
+        .unwrap();
+        let saved = ProtoSozuFileSummary::decode(save_pb.as_slice()).unwrap();
+        assert_eq!(saved.model_id, "m-ffi");
+        assert_eq!(saved.stencil_library_count, 1);
+        assert_eq!(saved.client_blob_count, 1);
+
+        // 2. core_sozu_inspect_file_pb
+        let inspect_pb = unsafe { take_bytes(core_sozu_inspect_file_pb(c_path.as_ptr())) }.unwrap();
+        let inspected = ProtoSozuFileSummary::decode(inspect_pb.as_slice()).unwrap();
+        assert_eq!(inspected, saved);
+
+        // 3. core_sozu_validate_file_pb
+        let validate_pb =
+            unsafe { take_bytes(core_sozu_validate_file_pb(c_path.as_ptr())) }.unwrap();
+        assert!(decode_graph_issues(&validate_pb).unwrap().is_empty());
+
+        // 4. core_sozu_load_file_pb
+        let load_pb = unsafe { take_bytes(core_sozu_load_file_pb(c_path.as_ptr())) }.unwrap();
+        let loaded = ProtoSozuDocument::decode(load_pb.as_slice()).unwrap();
+        assert_eq!(loaded.stencil_libraries.len(), 1);
+        assert_eq!(loaded.client_blobs.len(), 1);
+
+        // 5. core_sozu_export_bytes_pb
+        let exported =
+            unsafe { take_bytes(core_sozu_export_bytes_pb(req_pb.as_ptr(), req_pb.len())) }
+                .unwrap();
+        assert_eq!(&exported[..16], b"SQLite format 3\0");
+
+        // 6. core_sozu_import_bytes_pb
+        let imported_pb =
+            unsafe { take_bytes(core_sozu_import_bytes_pb(exported.as_ptr(), exported.len())) }
+                .unwrap();
+        let imported = ProtoSozuDocument::decode(imported_pb.as_slice()).unwrap();
+        assert_eq!(imported.model.unwrap().id, "m-ffi");
+        assert_eq!(imported.client_blobs.len(), 1);
+    }
 }

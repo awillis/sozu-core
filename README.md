@@ -51,7 +51,10 @@ This library performs **state-based auditing** on immutable model and diagram sn
 | Feature | Default | Description |
 | :--- | :--- | :--- |
 | `policy` | Enabled | Enables `src/policy/` and the embedded `regorus` Rego v1 engine. |
-| `config` | Enabled | Enables `src/config/` layered TOML configuration framework (`toml`). Disable both with `--no-default-features` for minimal domain/graph/proto builds. |
+| `config` | Enabled | Enables `src/config/` layered TOML configuration framework (`toml`, `tempfile`). Disable both default features with `--no-default-features` for minimal domain/graph/proto builds. |
+| `sqlite` | Opt-in | Enables `src/sqlite/` portable single-model `.sozu` SQLite 3 container (`rusqlite` dynamically linked against system `libsqlite3.so.0`, `tempfile`). Excluded from `wasm32`. |
+| `sqlite-bundled` | Opt-in | Implies `sqlite` and enables `rusqlite/bundled` (compiles SQLite from source; zero runtime `libsqlite3` dependency). |
+| `proto-gen` | Opt-in | Enables `prost-build` in `build.rs` to regenerate committed `src/proto/generated/*.rs` from `src/model/*.proto` (requires `protoc`). Normal builds do not need `protoc`. |
 
 ## Build & Test
 
