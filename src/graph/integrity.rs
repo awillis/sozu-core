@@ -330,9 +330,146 @@ pub fn validate_diagram_integrity(diagram: &Diagram) -> Vec<GraphIssue> {
     issues
 }
 
-/// Runs model-level DAG validation, per-diagram integrity checks, and cross-diagram port continuity validation.
+/// Validates normalized v2 `Interaction` references, flow-set uniqueness, `IntendedPath` steps,
+/// and `InteractionLink` DAG acyclicity (`IssueCode` 24–28).
+pub fn validate_interactions(model: &Model, issues: &mut Vec<GraphIssue>) {
+    if model.interactions.is_empty() && model.interaction_links.is_empty() {
+        return;
+    }
+
+    let node_ids: BTreeSet<&str> = model
+        .nodes
+        .iter()
+        .map(|n| n.id.as_str())
+        .chain(
+            model
+                .diagrams
+                .values()
+                .flat_map(|d| d.nodes.iter().map(|n| n.id.as_str())),
+        )
+        .collect();
+    let flow_ids: BTreeSet<&str> = model
+        .flows
+        .iter()
+        .map(|f| f.id.as_str())
+        .chain(
+            model
+                .diagrams
+                .values()
+                .flat_map(|d| d.flows.iter().map(|f| f.id.as_str())),
+        )
+        .collect();
+
+    let mut seen_flow_sets: BTreeMap<Vec<&str>, &str> = BTreeMap::new();
+    for ix in &model.interactions {
+        for nid in &ix.node_ids {
+            if !node_ids.contains(nid.as_str()) {
+                issues.push(GraphIssue::new(
+                    IssueCode::MissingInteractionNode,
+                    Some(ix.id.clone()),
+                    Some(nid.clone()),
+                    format!("Interaction '{}' references missing node '{}'.", ix.id, nid),
+                ));
+            }
+        }
+
+        let ix_flow_set: BTreeSet<&str> = ix.flow_ids.iter().map(String::as_str).collect();
+        for fid in &ix.flow_ids {
+            if !flow_ids.contains(fid.as_str()) {
+                issues.push(GraphIssue::new(
+                    IssueCode::MissingInteractionFlow,
+                    Some(ix.id.clone()),
+                    Some(fid.clone()),
+                    format!("Interaction '{}' references missing flow '{}'.", ix.id, fid),
+                ));
+            }
+        }
+
+        if !ix_flow_set.is_empty() {
+            let key: Vec<&str> = ix_flow_set.iter().copied().collect();
+            if let Some(prev_id) = seen_flow_sets.insert(key, ix.id.as_str()) {
+                issues.push(GraphIssue::new(
+                    IssueCode::DuplicateInteractionFlowSet,
+                    Some(ix.id.clone()),
+                    Some(prev_id.to_string()),
+                    format!(
+                        "Interaction '{}' shares the exact same non-empty flow_ids set as '{}'.",
+                        ix.id, prev_id
+                    ),
+                ));
+            }
+        }
+
+        for path in &ix.intended_paths {
+            for step in &path.steps {
+                if !ix_flow_set.contains(step.flow_id.as_str()) {
+                    issues.push(GraphIssue::new(
+                        IssueCode::InvalidIntendedPathStep,
+                        Some(ix.id.clone()),
+                        Some(step.flow_id.clone()),
+                        format!(
+                            "IntendedPath '{}' in interaction '{}' references flow '{}' not in interaction.flow_ids.",
+                            path.id, ix.id, step.flow_id
+                        ),
+                    ));
+                }
+            }
+        }
+    }
+
+    // DFS cycle detection over `model.interaction_links`.
+    if !model.interaction_links.is_empty() {
+        let mut adj: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+        for link in &model.interaction_links {
+            adj.entry(link.source_interaction_id.as_str())
+                .or_default()
+                .push(link.target_interaction_id.as_str());
+        }
+        let mut state: BTreeMap<&str, u8> = BTreeMap::new();
+        fn dfs<'a>(
+            u: &'a str,
+            adj: &BTreeMap<&'a str, Vec<&'a str>>,
+            state: &mut BTreeMap<&'a str, u8>,
+        ) -> Option<&'a str> {
+            state.insert(u, 1);
+            if let Some(neighbors) = adj.get(u) {
+                for &v in neighbors {
+                    match state.get(v).copied().unwrap_or(0) {
+                        1 => return Some(v),
+                        0 => {
+                            if let Some(cyc) = dfs(v, adj, state) {
+                                return Some(cyc);
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            state.insert(u, 2);
+            None
+        }
+        let starts: Vec<&str> = adj.keys().copied().collect();
+        for s in starts {
+            if state.get(s).copied().unwrap_or(0) == 0 {
+                if let Some(cyc) = dfs(s, &adj, &mut state) {
+                    issues.push(GraphIssue::new(
+                        IssueCode::InteractionCycleDetected,
+                        Some(cyc.to_string()),
+                        Some(cyc.to_string()),
+                        format!("Cycle detected in interaction_links involving '{}'.", cyc),
+                    ));
+                    break;
+                }
+            }
+        }
+    }
+}
+
+/// Runs model-level DAG validation, per-diagram integrity checks, cross-diagram port continuity,
+/// and normalized v2 interaction checks.
 pub fn validate_model(model: &Model) -> Vec<GraphIssue> {
     let mut issues = Vec::new();
+    validate_interactions(model, &mut issues);
     if let Err(dag_issues) = validate_dag(model) {
         issues.extend(dag_issues);
     }
