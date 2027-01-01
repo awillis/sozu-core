@@ -13,6 +13,7 @@ fn main() {
     {
         println!("cargo:rerun-if-changed=src/model/model.proto");
         println!("cargo:rerun-if-changed=src/model/engine.proto");
+        println!("cargo:rerun-if-changed=src/model/service.proto");
 
         let out_dir = std::path::PathBuf::from("src/proto/generated");
         std::fs::create_dir_all(&out_dir).expect("create src/proto/generated");
@@ -21,7 +22,11 @@ fn main() {
             .btree_map(["."])
             .out_dir(&out_dir)
             .compile_protos(
-                &["src/model/model.proto", "src/model/engine.proto"],
+                &[
+                    "src/model/model.proto",
+                    "src/model/engine.proto",
+                    "src/model/service.proto",
+                ],
                 &["src/model"],
             )
             .expect("prost-build compile_protos failed");

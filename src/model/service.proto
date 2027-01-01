@@ -1,0 +1,58 @@
+syntax = "proto3";
+
+package sozu.rpc.v1;
+
+import "model.proto";
+import "engine.proto";
+
+// Generic stateless ModelService (`LGPL-3.0-only`).
+// Pure `prost-build` ignores `service` blocks so `sozu-core` stays zero-tokio / zero-tonic / wasm32-clean.
+
+message ValidateModelRequest {
+  model.Model model = 1;
+}
+
+message ValidateTopologyPatchRequest {
+  model.Model model = 1;
+  repeated model.Node upsert_nodes = 2;
+  repeated model.Flow upsert_flows = 3;
+  repeated string remove_node_ids = 4;
+  repeated string remove_flow_ids = 5;
+}
+
+message ResolveModelUriRequest {
+  string uri = 1;
+}
+
+message ResolveModelUriResponse {
+  string authority = 1;
+  string model_id = 2;
+  string entity_kind = 3;
+  string entity_id = 4;
+  string revision = 5;
+}
+
+message StreamInteractionsRequest {
+  model.Model model = 1;
+}
+
+message ExportEdgeHwmRequest {
+  model.Model model = 1;
+  string edge_id = 2;
+}
+
+message ExportEdgeHwmResponse {
+  string edge_id = 1;
+  model.Classification exported_hwm = 2;
+  repeated string blast_radius_taint = 3;
+}
+
+service ModelService {
+  rpc ValidateModel(ValidateModelRequest) returns (sozu.engine.v1.GraphIssueList);
+  rpc AuditModel(sozu.engine.v1.EvaluateModelRequest) returns (sozu.engine.v1.AuditModelResponse);
+  rpc PropagateClassifications(ValidateModelRequest) returns (sozu.engine.v1.PropagateModelClassificationsResponse);
+  rpc ValidateTopologyPatch(ValidateTopologyPatchRequest) returns (sozu.engine.v1.GraphIssueList);
+  rpc ResolveModelUri(ResolveModelUriRequest) returns (ResolveModelUriResponse);
+  rpc StreamInteractions(StreamInteractionsRequest) returns (stream model.Interaction);
+  rpc ExportEdgeHwm(ExportEdgeHwmRequest) returns (ExportEdgeHwmResponse);
+}

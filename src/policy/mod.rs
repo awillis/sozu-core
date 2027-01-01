@@ -349,6 +349,9 @@ fn parse_violation_item(
                 metadata: None,
                 related_entity_ids: Vec::new(),
                 crossed_boundary_ids: Vec::new(),
+                interaction_ids: default_diagram_id
+                    .map(|id| vec![id.to_string()])
+                    .unwrap_or_default(),
             }
         }
         serde_json::Value::Object(map) => {
@@ -387,6 +390,14 @@ fn parse_violation_item(
             crossed_boundary_ids.dedup();
 
             let metadata = map.get("metadata").and_then(parse_violation_metadata);
+            let mut interaction_ids = parse_str_array(map.get("interaction_ids"));
+            if interaction_ids.is_empty() {
+                if let Some(d_id) = diagram_id.as_ref() {
+                    interaction_ids.push(d_id.clone());
+                }
+            }
+            interaction_ids.sort();
+            interaction_ids.dedup();
 
             PolicyViolation {
                 rule_id,
@@ -399,6 +410,7 @@ fn parse_violation_item(
                 metadata,
                 related_entity_ids,
                 crossed_boundary_ids,
+                interaction_ids,
             }
         }
         _ => return None,

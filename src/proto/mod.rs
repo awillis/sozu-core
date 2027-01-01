@@ -439,6 +439,13 @@ impl From<&Model> for ProtoModel {
             entry_points: m.entry_points.clone(),
             policies: m.policies.clone(),
             classification: opt_proto_classification(&m.classification),
+            nodes: m.nodes.iter().map(ProtoNode::from).collect(),
+            flows: m.flows.iter().map(ProtoFlow::from).collect(),
+            boundaries: m.boundaries.iter().map(ProtoBoundary::from).collect(),
+            interactions: Vec::new(),
+            interaction_links: Vec::new(),
+            governance: m.governance.iter().map(ProtoGovernance::from).collect(),
+            custom: m.custom.clone(),
         }
     }
 }
@@ -767,7 +774,7 @@ impl TryFrom<ProtoModel> for Model {
             diagrams.insert(diagram.id.clone(), diagram);
         }
 
-        Ok(Model {
+        let mut model = Model {
             id: p.id,
             name: p.name,
             description: p.description,
@@ -778,7 +785,34 @@ impl TryFrom<ProtoModel> for Model {
             diagrams,
             entry_points: p.entry_points,
             policies: p.policies,
-        })
+            nodes: p
+                .nodes
+                .into_iter()
+                .map(Node::try_from)
+                .collect::<Result<Vec<_>, _>>()?,
+            flows: p
+                .flows
+                .into_iter()
+                .map(Flow::try_from)
+                .collect::<Result<Vec<_>, _>>()?,
+            boundaries: p
+                .boundaries
+                .into_iter()
+                .map(Boundary::try_from)
+                .collect::<Result<Vec<_>, _>>()?,
+            interactions: Vec::new(),
+            interaction_links: Vec::new(),
+            governance: p
+                .governance
+                .into_iter()
+                .map(Governance::try_from)
+                .collect::<Result<Vec<_>, _>>()?,
+            custom: p.custom,
+        };
+        if model.interactions.is_empty() && !model.diagrams.is_empty() {
+            model.upgrade_diagrams_to_interactions();
+        }
+        Ok(model)
     }
 }
 
@@ -933,9 +967,10 @@ mod tests {
 
     #[test]
     fn model_protobuf_roundtrip_is_lossless() {
-        let original = sample_model();
+        let mut original = sample_model();
         let bytes = encode_model(&original);
         let decoded = decode_model(&bytes).expect("decode model");
+        original.upgrade_diagrams_to_interactions();
         assert_eq!(original, decoded);
     }
 
@@ -980,6 +1015,7 @@ mod tests {
             entry_points: BTreeMap::new(),
             policies: BTreeMap::new(),
             classification: None,
+            ..Default::default()
         };
 
         let wire = legacy_proto.encode_to_vec();
@@ -1002,7 +1038,9 @@ mod tests {
 
         let pb_bytes = encode_template(&template);
         let from_pb = decode_template(&pb_bytes).expect("decode template proto");
-        assert_eq!(template, from_pb);
+        let mut expected = template.clone();
+        expected.model.upgrade_diagrams_to_interactions();
+        assert_eq!(expected, from_pb);
 
         let json = template.to_json().expect("serialize template json");
         let from_json = Template::from_json(&json).expect("deserialize template json");

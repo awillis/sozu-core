@@ -29,6 +29,11 @@ enum IssueCode {
   ISSUE_CODE_DANGLING_PORT_FLOW = 21;
   ISSUE_CODE_MISSING_ENCLOSING_BOUNDARY = 22;
   ISSUE_CODE_ENTITY_ID_COLLISION = 23;
+  ISSUE_CODE_INTERACTION_CYCLE_DETECTED = 24;
+  ISSUE_CODE_DUPLICATE_INTERACTION_FLOW_SET = 25;
+  ISSUE_CODE_MISSING_INTERACTION_NODE = 26;
+  ISSUE_CODE_MISSING_INTERACTION_FLOW = 27;
+  ISSUE_CODE_INVALID_INTENDED_PATH_STEP = 28;
 }
 
 message GraphIssue {
@@ -135,6 +140,7 @@ message PolicyViolation {
   ViolationMetadata metadata = 8;
   repeated string related_entity_ids = 9;
   repeated string crossed_boundary_ids = 10;
+  repeated string interaction_ids = 11;
 }
 
 message PolicyViolationList {
@@ -180,6 +186,7 @@ message PropagateModelClassificationsResponse {
 message AuditModelResponse {
   repeated GraphIssue issues = 1;
   repeated PolicyViolation violations = 2;
+  repeated string uncovered_flow_ids = 3;
 }
 
 // --- Layered Configuration Framework Envelopes (`CORE_ABI_VERSION = 1`) ---

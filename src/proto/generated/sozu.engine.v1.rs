@@ -104,6 +104,8 @@ pub struct PolicyViolation {
     pub related_entity_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
     #[prost(string, repeated, tag = "10")]
     pub crossed_boundary_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag = "11")]
+    pub interaction_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct PolicyViolationList {
@@ -188,6 +190,8 @@ pub struct AuditModelResponse {
     pub issues: ::prost::alloc::vec::Vec<GraphIssue>,
     #[prost(message, repeated, tag = "2")]
     pub violations: ::prost::alloc::vec::Vec<PolicyViolation>,
+    #[prost(string, repeated, tag = "3")]
+    pub uncovered_flow_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ConfigStringList {
@@ -448,6 +452,11 @@ pub enum IssueCode {
     DanglingPortFlow = 21,
     MissingEnclosingBoundary = 22,
     EntityIdCollision = 23,
+    InteractionCycleDetected = 24,
+    DuplicateInteractionFlowSet = 25,
+    MissingInteractionNode = 26,
+    MissingInteractionFlow = 27,
+    InvalidIntendedPathStep = 28,
 }
 impl IssueCode {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -480,6 +489,13 @@ impl IssueCode {
             Self::DanglingPortFlow => "ISSUE_CODE_DANGLING_PORT_FLOW",
             Self::MissingEnclosingBoundary => "ISSUE_CODE_MISSING_ENCLOSING_BOUNDARY",
             Self::EntityIdCollision => "ISSUE_CODE_ENTITY_ID_COLLISION",
+            Self::InteractionCycleDetected => "ISSUE_CODE_INTERACTION_CYCLE_DETECTED",
+            Self::DuplicateInteractionFlowSet => {
+                "ISSUE_CODE_DUPLICATE_INTERACTION_FLOW_SET"
+            }
+            Self::MissingInteractionNode => "ISSUE_CODE_MISSING_INTERACTION_NODE",
+            Self::MissingInteractionFlow => "ISSUE_CODE_MISSING_INTERACTION_FLOW",
+            Self::InvalidIntendedPathStep => "ISSUE_CODE_INVALID_INTENDED_PATH_STEP",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -511,6 +527,17 @@ impl IssueCode {
                 Some(Self::MissingEnclosingBoundary)
             }
             "ISSUE_CODE_ENTITY_ID_COLLISION" => Some(Self::EntityIdCollision),
+            "ISSUE_CODE_INTERACTION_CYCLE_DETECTED" => {
+                Some(Self::InteractionCycleDetected)
+            }
+            "ISSUE_CODE_DUPLICATE_INTERACTION_FLOW_SET" => {
+                Some(Self::DuplicateInteractionFlowSet)
+            }
+            "ISSUE_CODE_MISSING_INTERACTION_NODE" => Some(Self::MissingInteractionNode),
+            "ISSUE_CODE_MISSING_INTERACTION_FLOW" => Some(Self::MissingInteractionFlow),
+            "ISSUE_CODE_INVALID_INTENDED_PATH_STEP" => {
+                Some(Self::InvalidIntendedPathStep)
+            }
             _ => None,
         }
     }

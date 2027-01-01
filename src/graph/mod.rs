@@ -59,6 +59,11 @@ pub enum IssueCode {
     DanglingPortFlow,
     MissingEnclosingBoundary,
     EntityIdCollision,
+    InteractionCycleDetected,
+    DuplicateInteractionFlowSet,
+    MissingInteractionNode,
+    MissingInteractionFlow,
+    InvalidIntendedPathStep,
 }
 
 /// Structured integrity finding returned by model and diagram validators.

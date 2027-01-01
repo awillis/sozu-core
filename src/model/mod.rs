@@ -1,6 +1,7 @@
+pub mod interaction;
 pub mod template;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
@@ -11,6 +12,10 @@ use crate::core::flow::Flow;
 use crate::core::governance::Governance;
 use crate::core::node::Node;
 
+pub use interaction::{
+    HwmIsolationMode, IntendedPath, IntendedStep, Interaction, InteractionLink,
+    InteractionReviewStatus, InteractionSizeTier, StencilRef,
+};
 pub use template::Template;
 
 /// Direction of an exposed cross-diagram port on a child `Diagram`.
@@ -349,6 +354,21 @@ pub struct Model {
     /// Model-wide Rego policies (`policy_id -> rego source`).
     #[serde(default)]
     pub policies: BTreeMap<String, String>,
+    // Normalized v2 model-canonical collections (0.1.4+)
+    #[serde(default)]
+    pub nodes: Vec<Node>,
+    #[serde(default)]
+    pub flows: Vec<Flow>,
+    #[serde(default)]
+    pub boundaries: Vec<Boundary>,
+    #[serde(default)]
+    pub interactions: Vec<Interaction>,
+    #[serde(default)]
+    pub interaction_links: Vec<InteractionLink>,
+    #[serde(default)]
+    pub governance: Vec<Governance>,
+    #[serde(default)]
+    pub custom: BTreeMap<String, String>,
 }
 
 impl Model {
@@ -361,7 +381,117 @@ impl Model {
             diagrams: BTreeMap::new(),
             entry_points: BTreeMap::new(),
             policies: BTreeMap::new(),
+            nodes: Vec::new(),
+            flows: Vec::new(),
+            boundaries: Vec::new(),
+            interactions: Vec::new(),
+            interaction_links: Vec::new(),
+            governance: Vec::new(),
+            custom: BTreeMap::new(),
         }
+    }
+
+    /// Returns all model-canonical `flow_ids` not referenced by any `Interaction`.
+    pub fn uncovered_flow_ids(&self) -> Vec<String> {
+        let covered: BTreeSet<&str> = self
+            .interactions
+            .iter()
+            .flat_map(|i| i.flow_ids.iter().map(String::as_str))
+            .collect();
+        let mut uncovered: Vec<String> = self
+            .flows
+            .iter()
+            .filter(|f| !covered.contains(f.id.as_str()))
+            .map(|f| f.id.clone())
+            .collect();
+        uncovered.sort();
+        uncovered.dedup();
+        uncovered
+    }
+
+    /// Losslessly lifts legacy v1 `diagrams` into normalized v2 `Model` collections
+    /// (`nodes`, `flows`, `boundaries`, `interactions`, `interaction_links`),
+    /// collision-namespacing duplicate non-identical IDs as `{diagram_id}/{id}`.
+    pub fn upgrade_diagrams_to_interactions(&mut self) {
+        if !self.interactions.is_empty() || self.diagrams.is_empty() {
+            return;
+        }
+        let mut seen_nodes: BTreeMap<String, Node> = BTreeMap::new();
+        let mut seen_flows: BTreeMap<String, Flow> = BTreeMap::new();
+        let mut seen_boundaries: BTreeMap<String, Boundary> = BTreeMap::new();
+
+        for (d_id, diag) in &self.diagrams {
+            let mut inter = Interaction::new(d_id.clone(), diag.name.clone());
+            inter.description = diag.description.clone();
+            inter.classification = diag.classification.clone();
+            inter.governance = diag.governance.clone();
+            inter.custom = diag.custom.clone();
+            inter.policies = diag.policies.clone();
+
+            for b in &diag.boundaries {
+                let id = match seen_boundaries.get(&b.id) {
+                    Some(existing) if existing != b => format!("{d_id}/{}", b.id),
+                    _ => b.id.clone(),
+                };
+                let mut cloned = b.clone();
+                cloned.id = id.clone();
+                seen_boundaries.entry(id).or_insert(cloned);
+            }
+
+            let mut node_remap: BTreeMap<String, String> = BTreeMap::new();
+            for n in &diag.nodes {
+                let id = match seen_nodes.get(&n.id) {
+                    Some(existing) if existing != n => format!("{d_id}/{}", n.id),
+                    _ => n.id.clone(),
+                };
+                if id != n.id {
+                    node_remap.insert(n.id.clone(), id.clone());
+                }
+                let mut cloned = n.clone();
+                cloned.id = id.clone();
+                inter.node_ids.push(id.clone());
+                seen_nodes.entry(id).or_insert(cloned);
+            }
+
+            for f in &diag.flows {
+                let mut cloned = f.clone();
+                if let Some(m) = node_remap.get(&cloned.source) {
+                    cloned.source = m.clone();
+                }
+                if let Some(m) = node_remap.get(&cloned.target) {
+                    cloned.target = m.clone();
+                }
+                let id = match seen_flows.get(&cloned.id) {
+                    Some(existing) if existing != &cloned => format!("{d_id}/{}", cloned.id),
+                    _ => cloned.id.clone(),
+                };
+                cloned.id = id.clone();
+                inter.flow_ids.push(id.clone());
+                seen_flows.entry(id).or_insert(cloned);
+            }
+
+            for c in &diag.container_stencils {
+                if !c.target_diagram_id.is_empty() {
+                    self.interaction_links.push(InteractionLink {
+                        id: format!("link:{d_id}->{}", c.target_diagram_id),
+                        source_interaction_id: d_id.clone(),
+                        target_interaction_id: c.target_diagram_id.clone(),
+                        shared_entity_ids: Vec::new(),
+                        description: c.description.clone(),
+                    });
+                }
+            }
+
+            inter.node_ids.sort();
+            inter.node_ids.dedup();
+            inter.flow_ids.sort();
+            inter.flow_ids.dedup();
+            self.interactions.push(inter);
+        }
+
+        self.boundaries = seen_boundaries.into_values().collect();
+        self.nodes = seen_nodes.into_values().collect();
+        self.flows = seen_flows.into_values().collect();
     }
 
     pub fn add_diagram(&mut self, diagram: Diagram) {

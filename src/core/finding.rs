@@ -373,6 +373,9 @@ pub struct PolicyViolation {
     /// Crossed trust/scope boundary HRIs.
     #[serde(default)]
     pub crossed_boundary_ids: Vec<String>,
+    /// Interaction IDs in which this model-deduplicated finding occurs (0.1.4+).
+    #[serde(default)]
+    pub interaction_ids: Vec<String>,
 }
 
 impl PolicyViolation {

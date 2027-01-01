@@ -251,6 +251,85 @@ pub struct Diagram {
     pub ports: ::prost::alloc::vec::Vec<DiagramPort>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
+pub struct StencilRef {
+    #[prost(string, tag = "1")]
+    pub library_id: ::prost::alloc::string::String,
+    #[prost(string, tag = "2")]
+    pub stencil_id: ::prost::alloc::string::String,
+    #[prost(string, tag = "3")]
+    pub version: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct IntendedStep {
+    #[prost(uint32, tag = "1")]
+    pub step_order: u32,
+    #[prost(string, tag = "2")]
+    pub flow_id: ::prost::alloc::string::String,
+    #[prost(string, tag = "3")]
+    pub annotation: ::prost::alloc::string::String,
+    #[prost(enumeration = "EntityProvenance", tag = "4")]
+    pub provenance: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct IntendedPath {
+    #[prost(string, tag = "1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag = "2")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(string, tag = "3")]
+    pub description: ::prost::alloc::string::String,
+    #[prost(message, repeated, tag = "4")]
+    pub steps: ::prost::alloc::vec::Vec<IntendedStep>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct InteractionLink {
+    #[prost(string, tag = "1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag = "2")]
+    pub source_interaction_id: ::prost::alloc::string::String,
+    #[prost(string, tag = "3")]
+    pub target_interaction_id: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag = "4")]
+    pub shared_entity_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, tag = "5")]
+    pub description: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Interaction {
+    #[prost(string, tag = "1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag = "2")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(string, tag = "3")]
+    pub description: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag = "4")]
+    pub node_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag = "5")]
+    pub flow_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, repeated, tag = "6")]
+    pub intended_paths: ::prost::alloc::vec::Vec<IntendedPath>,
+    #[prost(bool, tag = "7")]
+    pub suppress_size_warning: bool,
+    #[prost(enumeration = "InteractionReviewStatus", tag = "8")]
+    pub review_status: i32,
+    #[prost(string, tag = "9")]
+    pub reviewed_content_sha256: ::prost::alloc::string::String,
+    #[prost(message, optional, tag = "10")]
+    pub classification: ::core::option::Option<Classification>,
+    #[prost(message, repeated, tag = "11")]
+    pub governance: ::prost::alloc::vec::Vec<Governance>,
+    #[prost(btree_map = "string, string", tag = "12")]
+    pub custom: ::prost::alloc::collections::BTreeMap<
+        ::prost::alloc::string::String,
+        ::prost::alloc::string::String,
+    >,
+    #[prost(btree_map = "string, string", tag = "13")]
+    pub policies: ::prost::alloc::collections::BTreeMap<
+        ::prost::alloc::string::String,
+        ::prost::alloc::string::String,
+    >,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct Model {
     #[prost(string, tag = "1")]
     pub id: ::prost::alloc::string::String,
@@ -261,6 +340,7 @@ pub struct Model {
     #[deprecated]
     #[prost(uint32, tag = "4")]
     pub legacy_classification: u32,
+    #[deprecated]
     #[prost(message, repeated, tag = "5")]
     pub diagrams: ::prost::alloc::vec::Vec<Diagram>,
     #[prost(btree_map = "string, string", tag = "6")]
@@ -275,6 +355,24 @@ pub struct Model {
     >,
     #[prost(message, optional, tag = "8")]
     pub classification: ::core::option::Option<Classification>,
+    /// Normalized v2 model-canonical collections (0.1.4+)
+    #[prost(message, repeated, tag = "9")]
+    pub nodes: ::prost::alloc::vec::Vec<Node>,
+    #[prost(message, repeated, tag = "10")]
+    pub flows: ::prost::alloc::vec::Vec<Flow>,
+    #[prost(message, repeated, tag = "11")]
+    pub boundaries: ::prost::alloc::vec::Vec<Boundary>,
+    #[prost(message, repeated, tag = "12")]
+    pub interactions: ::prost::alloc::vec::Vec<Interaction>,
+    #[prost(message, repeated, tag = "13")]
+    pub interaction_links: ::prost::alloc::vec::Vec<InteractionLink>,
+    #[prost(message, repeated, tag = "14")]
+    pub governance: ::prost::alloc::vec::Vec<Governance>,
+    #[prost(btree_map = "string, string", tag = "15")]
+    pub custom: ::prost::alloc::collections::BTreeMap<
+        ::prost::alloc::string::String,
+        ::prost::alloc::string::String,
+    >,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct Template {
@@ -803,6 +901,111 @@ impl PortDirection {
             "PORT_DIRECTION_INGRESS" => Some(Self::Ingress),
             "PORT_DIRECTION_EGRESS" => Some(Self::Egress),
             "PORT_DIRECTION_BIDIRECTIONAL" => Some(Self::Bidirectional),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum InteractionSizeTier {
+    Unspecified = 0,
+    /// 2..=4 nodes
+    Small = 1,
+    /// 5..=7 nodes
+    Medium = 2,
+    /// 8..=10 nodes
+    Large = 3,
+    /// >10 nodes (soft warning)
+    Oversized = 4,
+}
+impl InteractionSizeTier {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "INTERACTION_SIZE_TIER_UNSPECIFIED",
+            Self::Small => "INTERACTION_SIZE_TIER_SMALL",
+            Self::Medium => "INTERACTION_SIZE_TIER_MEDIUM",
+            Self::Large => "INTERACTION_SIZE_TIER_LARGE",
+            Self::Oversized => "INTERACTION_SIZE_TIER_OVERSIZED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "INTERACTION_SIZE_TIER_UNSPECIFIED" => Some(Self::Unspecified),
+            "INTERACTION_SIZE_TIER_SMALL" => Some(Self::Small),
+            "INTERACTION_SIZE_TIER_MEDIUM" => Some(Self::Medium),
+            "INTERACTION_SIZE_TIER_LARGE" => Some(Self::Large),
+            "INTERACTION_SIZE_TIER_OVERSIZED" => Some(Self::Oversized),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum HwmIsolationMode {
+    Unspecified = 0,
+    /// Conservative taint merge (default)
+    PassThrough = 1,
+    /// Capability-gated isolation
+    Isolated = 2,
+}
+impl HwmIsolationMode {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "HWM_ISOLATION_MODE_UNSPECIFIED",
+            Self::PassThrough => "HWM_ISOLATION_MODE_PASS_THROUGH",
+            Self::Isolated => "HWM_ISOLATION_MODE_ISOLATED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "HWM_ISOLATION_MODE_UNSPECIFIED" => Some(Self::Unspecified),
+            "HWM_ISOLATION_MODE_PASS_THROUGH" => Some(Self::PassThrough),
+            "HWM_ISOLATION_MODE_ISOLATED" => Some(Self::Isolated),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum InteractionReviewStatus {
+    Unspecified = 0,
+    Unreviewed = 1,
+    InReview = 2,
+    Reviewed = 3,
+    Stale = 4,
+}
+impl InteractionReviewStatus {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "INTERACTION_REVIEW_STATUS_UNSPECIFIED",
+            Self::Unreviewed => "INTERACTION_REVIEW_STATUS_UNREVIEWED",
+            Self::InReview => "INTERACTION_REVIEW_STATUS_IN_REVIEW",
+            Self::Reviewed => "INTERACTION_REVIEW_STATUS_REVIEWED",
+            Self::Stale => "INTERACTION_REVIEW_STATUS_STALE",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "INTERACTION_REVIEW_STATUS_UNSPECIFIED" => Some(Self::Unspecified),
+            "INTERACTION_REVIEW_STATUS_UNREVIEWED" => Some(Self::Unreviewed),
+            "INTERACTION_REVIEW_STATUS_IN_REVIEW" => Some(Self::InReview),
+            "INTERACTION_REVIEW_STATUS_REVIEWED" => Some(Self::Reviewed),
+            "INTERACTION_REVIEW_STATUS_STALE" => Some(Self::Stale),
             _ => None,
         }
     }

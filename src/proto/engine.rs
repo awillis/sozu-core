@@ -48,6 +48,11 @@ define_proto_enum! {
         DanglingPortFlow = 21 => ("ISSUE_CODE_DANGLING_PORT_FLOW", "DANGLING_PORT_FLOW"),
         MissingEnclosingBoundary = 22 => ("ISSUE_CODE_MISSING_ENCLOSING_BOUNDARY", "MISSING_ENCLOSING_BOUNDARY"),
         EntityIdCollision = 23 => ("ISSUE_CODE_ENTITY_ID_COLLISION", "ENTITY_ID_COLLISION"),
+        InteractionCycleDetected = 24 => ("ISSUE_CODE_INTERACTION_CYCLE_DETECTED", "INTERACTION_CYCLE_DETECTED"),
+        DuplicateInteractionFlowSet = 25 => ("ISSUE_CODE_DUPLICATE_INTERACTION_FLOW_SET", "DUPLICATE_INTERACTION_FLOW_SET"),
+        MissingInteractionNode = 26 => ("ISSUE_CODE_MISSING_INTERACTION_NODE", "MISSING_INTERACTION_NODE"),
+        MissingInteractionFlow = 27 => ("ISSUE_CODE_MISSING_INTERACTION_FLOW", "MISSING_INTERACTION_FLOW"),
+        InvalidIntendedPathStep = 28 => ("ISSUE_CODE_INVALID_INTENDED_PATH_STEP", "INVALID_INTENDED_PATH_STEP"),
     }
 }
 
@@ -390,6 +395,7 @@ impl From<&PolicyViolation> for ProtoPolicyViolation {
                 .map(ProtoViolationMetadata::from),
             related_entity_ids: v.related_entity_ids.clone(),
             crossed_boundary_ids: v.crossed_boundary_ids.clone(),
+            interaction_ids: v.interaction_ids.clone(),
         }
     }
 }
@@ -409,6 +415,7 @@ impl TryFrom<ProtoPolicyViolation> for PolicyViolation {
             metadata: p.metadata.map(ViolationMetadata::try_from).transpose()?,
             related_entity_ids: p.related_entity_ids,
             crossed_boundary_ids: p.crossed_boundary_ids,
+            interaction_ids: p.interaction_ids,
         };
         if violation.fingerprint.is_empty() {
             violation.refresh_fingerprint();
@@ -703,6 +710,7 @@ pub fn encode_audit_response(issues: &[GraphIssue], violations: &[PolicyViolatio
     ProtoAuditModelResponse {
         issues: issues.iter().map(ProtoGraphIssue::from).collect(),
         violations: violations.iter().map(ProtoPolicyViolation::from).collect(),
+        uncovered_flow_ids: Vec::new(),
     }
     .encode_to_vec()
 }

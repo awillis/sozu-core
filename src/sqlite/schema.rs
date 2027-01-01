@@ -10,12 +10,12 @@
 
 pub const SQLITE_HEADER_MAGIC: &[u8; 16] = b"SQLite format 3\0";
 pub const SOZU_APPLICATION_ID: i32 = 0x534F_5A55; // 1397709397 ("SOZU")
-pub const SOZU_CONTAINER_VERSION: u32 = 1;
+pub const SOZU_CONTAINER_VERSION: u32 = 2;
 pub const SOZU_FORMAT_ID: &str = "sozu-document";
 
 pub const PRAGMAS_SQL: &str = "\
 PRAGMA application_id = 1397709397;
-PRAGMA user_version = 1;
+PRAGMA user_version = 2;
 PRAGMA page_size = 4096;
 PRAGMA journal_mode = DELETE;
 PRAGMA synchronous = FULL;
@@ -32,7 +32,7 @@ pub const SCHEMA_V1_SQL: &str = "\
 CREATE TABLE file_meta (
   singleton          INTEGER PRIMARY KEY CHECK (singleton = 1),
   format_id          TEXT    NOT NULL CHECK (format_id = 'sozu-document'),
-  container_version  INTEGER NOT NULL CHECK (container_version = 1),
+  container_version  INTEGER NOT NULL CHECK (container_version IN (1, 2)),
   model_proto_pkg    TEXT    NOT NULL DEFAULT 'model',
   content_sha256     TEXT    NOT NULL,
   producer           TEXT    NOT NULL,

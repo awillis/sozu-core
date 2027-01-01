@@ -261,15 +261,89 @@ message Diagram {
   repeated DiagramPort ports = 13;
 }
 
+enum InteractionSizeTier {
+  INTERACTION_SIZE_TIER_UNSPECIFIED = 0;
+  INTERACTION_SIZE_TIER_SMALL = 1;     // 2..=4 nodes
+  INTERACTION_SIZE_TIER_MEDIUM = 2;    // 5..=7 nodes
+  INTERACTION_SIZE_TIER_LARGE = 3;     // 8..=10 nodes
+  INTERACTION_SIZE_TIER_OVERSIZED = 4; // >10 nodes (soft warning)
+}
+
+enum HwmIsolationMode {
+  HWM_ISOLATION_MODE_UNSPECIFIED = 0;
+  HWM_ISOLATION_MODE_PASS_THROUGH = 1; // Conservative taint merge (default)
+  HWM_ISOLATION_MODE_ISOLATED = 2;     // Capability-gated isolation
+}
+
+enum InteractionReviewStatus {
+  INTERACTION_REVIEW_STATUS_UNSPECIFIED = 0;
+  INTERACTION_REVIEW_STATUS_UNREVIEWED = 1;
+  INTERACTION_REVIEW_STATUS_IN_REVIEW = 2;
+  INTERACTION_REVIEW_STATUS_REVIEWED = 3;
+  INTERACTION_REVIEW_STATUS_STALE = 4;
+}
+
+message StencilRef {
+  string library_id = 1;
+  string stencil_id = 2;
+  string version = 3;
+}
+
+message IntendedStep {
+  uint32 step_order = 1;
+  string flow_id = 2;
+  string annotation = 3;
+  EntityProvenance provenance = 4;
+}
+
+message IntendedPath {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  repeated IntendedStep steps = 4;
+}
+
+message InteractionLink {
+  string id = 1;
+  string source_interaction_id = 2;
+  string target_interaction_id = 3;
+  repeated string shared_entity_ids = 4;
+  string description = 5;
+}
+
+message Interaction {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  repeated string node_ids = 4;
+  repeated string flow_ids = 5;
+  repeated IntendedPath intended_paths = 6;
+  bool suppress_size_warning = 7;
+  InteractionReviewStatus review_status = 8;
+  string reviewed_content_sha256 = 9;
+  Classification classification = 10;
+  repeated Governance governance = 11;
+  map<string, string> custom = 12;
+  map<string, string> policies = 13;
+}
+
 message Model {
   string id = 1;
   string name = 2;
   string description = 3;
   uint32 legacy_classification = 4 [deprecated = true];
-  repeated Diagram diagrams = 5;
+  repeated Diagram diagrams = 5 [deprecated = true];
   map<string, string> entry_points = 6;
   map<string, string> policies = 7;
   Classification classification = 8;
+  // Normalized v2 model-canonical collections (0.1.4+)
+  repeated Node nodes = 9;
+  repeated Flow flows = 10;
+  repeated Boundary boundaries = 11;
+  repeated Interaction interactions = 12;
+  repeated InteractionLink interaction_links = 13;
+  repeated Governance governance = 14;
+  map<string, string> custom = 15;
 }
 
 message Template {

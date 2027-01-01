@@ -3,6 +3,8 @@
 //! Strictly generic `LGPL-3.0-only` storage primitives: UI coordinates and product-specific
 //! extensions are stored strictly as opaque namespaced entries in `client_blobs`.
 
+#![allow(deprecated)]
+
 pub mod schema;
 
 use std::collections::BTreeMap;
@@ -100,7 +102,7 @@ fn open_verified_read_only(path: &Path) -> Result<Connection, SozuSqliteError> {
         return Err(SozuSqliteError::InvalidApplicationId(app_id));
     }
     let user_ver: u32 = conn.query_row("PRAGMA user_version;", [], |r| r.get(0))?;
-    if user_ver != SOZU_CONTAINER_VERSION {
+    if user_ver != 1 && user_ver != SOZU_CONTAINER_VERSION {
         return Err(SozuSqliteError::UnsupportedContainerVersion(user_ver));
     }
     Ok(conn)
@@ -1120,7 +1122,7 @@ mod tests {
         let summary_pb = save_sozu_file_pb(&path, &req_pb).expect("save .sozu");
         let summary = ProtoSozuFileSummary::decode(summary_pb.as_slice()).unwrap();
         assert_eq!(summary.format_id, SOZU_FORMAT_ID);
-        assert_eq!(summary.container_version, 1);
+        assert_eq!(summary.container_version, 2);
         assert_eq!(summary.diagram_count, 2);
         assert_eq!(summary.stencil_library_count, 2);
         assert_eq!(summary.client_blob_count, 1);
