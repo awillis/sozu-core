@@ -26,7 +26,8 @@ use crate::core::governance::{Governance, GovernanceRule, RuleTarget, RuleType};
 use crate::core::level::Level;
 use crate::core::node::{Node, NodeAttributes, NodeType};
 use crate::model::{
-    ContainerPortBinding, ContainerStencil, Diagram, DiagramPort, Model, PortDirection, Template,
+    ContainerPortBinding, ContainerStencil, Diagram, DiagramPort, HwmIsolationMode,
+    InteractionReviewStatus, InteractionSizeTier, Model, PortDirection, Template,
 };
 
 pub use prost::Message as ProtoMessage;
@@ -196,6 +197,34 @@ define_proto_enum! {
     }
 }
 
+define_proto_enum! {
+    with_unspecified(pub ProtoInteractionSizeTier <=> InteractionSizeTier, field = "interaction.size_tier") {
+        Unspecified = 0 => ("INTERACTION_SIZE_TIER_UNSPECIFIED", "UNSPECIFIED"),
+        Small = 1 => ("INTERACTION_SIZE_TIER_SMALL", "SMALL"),
+        Medium = 2 => ("INTERACTION_SIZE_TIER_MEDIUM", "MEDIUM"),
+        Large = 3 => ("INTERACTION_SIZE_TIER_LARGE", "LARGE"),
+        Oversized = 4 => ("INTERACTION_SIZE_TIER_OVERSIZED", "OVERSIZED"),
+    }
+}
+
+define_proto_enum! {
+    with_unspecified(pub ProtoHwmIsolationMode <=> HwmIsolationMode, field = "hwm_isolation_mode") {
+        Unspecified = 0 => ("HWM_ISOLATION_MODE_UNSPECIFIED", "UNSPECIFIED"),
+        PassThrough = 1 => ("HWM_ISOLATION_MODE_PASS_THROUGH", "PASS_THROUGH"),
+        Isolated = 2 => ("HWM_ISOLATION_MODE_ISOLATED", "ISOLATED"),
+    }
+}
+
+define_proto_enum! {
+    with_unspecified(pub ProtoInteractionReviewStatus <=> InteractionReviewStatus, field = "interaction.review_status") {
+        Unspecified = 0 => ("INTERACTION_REVIEW_STATUS_UNSPECIFIED", "UNSPECIFIED"),
+        Unreviewed = 1 => ("INTERACTION_REVIEW_STATUS_UNREVIEWED", "UNREVIEWED"),
+        InReview = 2 => ("INTERACTION_REVIEW_STATUS_IN_REVIEW", "IN_REVIEW"),
+        Reviewed = 3 => ("INTERACTION_REVIEW_STATUS_REVIEWED", "REVIEWED"),
+        Stale = 4 => ("INTERACTION_REVIEW_STATUS_STALE", "STALE"),
+    }
+}
+
 // --- Messages (re-exported from committed `prost-build` generated `src/proto/generated/model.rs`) ---
 
 pub use generated::model::{
@@ -206,6 +235,11 @@ pub use generated::model::{
     FlowAttributes as ProtoFlowAttributes, FlowCategory as ProtoFlowCategory,
     Governance as ProtoGovernance, GovernanceRule as ProtoGovernanceRule, Model as ProtoModel,
     Node as ProtoNode, NodeAttributes as ProtoNodeAttributes, Template as ProtoTemplate,
+};
+pub use generated::model::{
+    IntendedPath as ProtoIntendedPath, IntendedStep as ProtoIntendedStep,
+    Interaction as ProtoInteraction, InteractionLink as ProtoInteractionLink,
+    StencilRef as ProtoStencilRef, StencilValue as ProtoStencilValue,
 };
 
 // --- Conversions: Domain -> Proto ---
@@ -266,6 +300,8 @@ impl From<&NodeAttributes> for ProtoNodeAttributes {
             description: a.description.clone(),
             custom: a.custom.clone(),
             classification: opt_proto_classification(&a.classification),
+            hwm_isolation_mode: 0,
+            stencil_attributes: BTreeMap::new(),
         }
     }
 }
@@ -294,6 +330,7 @@ impl From<&Node> for ProtoNode {
             provenance: ProtoEntityProvenance::from(n.provenance) as i32,
             external_resource_ids: n.external_resource_ids.clone(),
             boundary_ids: n.boundary_ids.clone(),
+            stencil_ref: None,
         }
     }
 }
@@ -324,6 +361,7 @@ impl From<&Flow> for ProtoFlow {
             attributes: Some(ProtoFlowAttributes::from(&f.attributes)),
             provenance: ProtoEntityProvenance::from(f.provenance) as i32,
             external_resource_ids: f.external_resource_ids.clone(),
+            stencil_ref: None,
         }
     }
 }
@@ -349,6 +387,7 @@ impl From<&Boundary> for ProtoBoundary {
             parent_boundary_id: b.parent_boundary_id.clone(),
             provenance: ProtoEntityProvenance::from(b.provenance) as i32,
             external_resource_ids: b.external_resource_ids.clone(),
+            stencil_ref: None,
         }
     }
 }
@@ -997,11 +1036,14 @@ mod tests {
                         description: String::new(),
                         custom: BTreeMap::new(),
                         classification: None,
+                        hwm_isolation_mode: 0,
+                        stencil_attributes: BTreeMap::new(),
                     }),
                     other_node_type: String::new(),
                     provenance: 0,
                     external_resource_ids: Vec::new(),
                     boundary_ids: Vec::new(),
+                    stencil_ref: None,
                 }],
                 flows: Vec::new(),
                 boundaries: Vec::new(),
@@ -1069,6 +1111,7 @@ mod tests {
             provenance: 0,
             external_resource_ids: Vec::new(),
             boundary_ids: Vec::new(),
+            stencil_ref: None,
         };
         assert!(matches!(
             Node::try_from(bad_node),

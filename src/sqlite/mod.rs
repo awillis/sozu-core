@@ -622,6 +622,7 @@ fn read_document_from_conn(conn: &Connection) -> Result<ProtoSozuDocument, SozuS
                             classification: decode_opt_classification(&bcls_pb)?,
                             ..Default::default()
                         }),
+                        stencil_ref: None,
                     });
                 }
             }
@@ -676,6 +677,7 @@ fn read_document_from_conn(conn: &Connection) -> Result<ProtoSozuDocument, SozuS
                             classification: decode_opt_classification(&ncls_pb)?,
                             ..Default::default()
                         }),
+                        stencil_ref: None,
                     });
                 }
             }
@@ -806,6 +808,7 @@ fn read_document_from_conn(conn: &Connection) -> Result<ProtoSozuDocument, SozuS
                             classification: decode_opt_classification(&fcls_pb)?,
                             ..Default::default()
                         }),
+                        stencil_ref: None,
                     });
                 }
             }
@@ -876,6 +879,7 @@ fn read_document_from_conn(conn: &Connection) -> Result<ProtoSozuDocument, SozuS
                     default_classification_pb: r.get(6)?,
                     icon_ref: r.get(7)?,
                     metadata_json: r.get(8)?,
+                    required_isolation_capabilities: Vec::new(),
                 })
             })?;
             for dr in drows {

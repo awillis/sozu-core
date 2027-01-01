@@ -34,6 +34,7 @@ enum IssueCode {
   ISSUE_CODE_MISSING_INTERACTION_NODE = 26;
   ISSUE_CODE_MISSING_INTERACTION_FLOW = 27;
   ISSUE_CODE_INVALID_INTENDED_PATH_STEP = 28;
+  ISSUE_CODE_UNVERIFIED_HWM_ISOLATION = 29;
 }
 
 message GraphIssue {
@@ -288,6 +289,7 @@ message SozuStencilDefinition {
   bytes default_classification_pb = 7;
   string icon_ref = 8;
   string metadata_json = 9;
+  repeated string required_isolation_capabilities = 10;
 }
 
 message SozuStencilLibrary {

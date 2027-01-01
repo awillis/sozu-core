@@ -156,12 +156,27 @@ message FlowCategory {
   string label = 2;
 }
 
+message StringList {
+  repeated string values = 1;
+}
+
+message StencilValue {
+  oneof value {
+    bool bool_value = 1;
+    int64 int_value = 2;
+    string string_value = 3;
+    StringList string_list_value = 4;
+  }
+}
+
 message NodeAttributes {
   uint32 legacy_classification = 1 [deprecated = true];
   repeated string authorized_users = 2;
   string description = 3;
   map<string, string> custom = 4;
   Classification classification = 5;
+  HwmIsolationMode hwm_isolation_mode = 6;
+  map<string, StencilValue> stencil_attributes = 7;
 }
 
 message Node {
@@ -173,6 +188,7 @@ message Node {
   EntityProvenance provenance = 6;
   repeated string external_resource_ids = 7;
   repeated string boundary_ids = 8;
+  StencilRef stencil_ref = 9;
 }
 
 message FlowAttributes {
@@ -195,6 +211,7 @@ message Flow {
   FlowAttributes attributes = 6;
   EntityProvenance provenance = 7;
   repeated string external_resource_ids = 8;
+  StencilRef stencil_ref = 9;
 }
 
 message BoundaryAttributes {
@@ -212,6 +229,7 @@ message Boundary {
   string parent_boundary_id = 5;
   EntityProvenance provenance = 6;
   repeated string external_resource_ids = 7;
+  StencilRef stencil_ref = 8;
 }
 
 message ContainerStencil {

@@ -44,6 +44,30 @@ pub struct FlowCategory {
     pub label: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
+pub struct StringList {
+    #[prost(string, repeated, tag = "1")]
+    pub values: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct StencilValue {
+    #[prost(oneof = "stencil_value::Value", tags = "1, 2, 3, 4")]
+    pub value: ::core::option::Option<stencil_value::Value>,
+}
+/// Nested message and enum types in `StencilValue`.
+pub mod stencil_value {
+    #[derive(Clone, PartialEq, ::prost::Oneof)]
+    pub enum Value {
+        #[prost(bool, tag = "1")]
+        BoolValue(bool),
+        #[prost(int64, tag = "2")]
+        IntValue(i64),
+        #[prost(string, tag = "3")]
+        StringValue(::prost::alloc::string::String),
+        #[prost(message, tag = "4")]
+        StringListValue(super::StringList),
+    }
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct NodeAttributes {
     #[deprecated]
     #[prost(uint32, tag = "1")]
@@ -59,6 +83,13 @@ pub struct NodeAttributes {
     >,
     #[prost(message, optional, tag = "5")]
     pub classification: ::core::option::Option<Classification>,
+    #[prost(enumeration = "HwmIsolationMode", tag = "6")]
+    pub hwm_isolation_mode: i32,
+    #[prost(btree_map = "string, message", tag = "7")]
+    pub stencil_attributes: ::prost::alloc::collections::BTreeMap<
+        ::prost::alloc::string::String,
+        StencilValue,
+    >,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct Node {
@@ -78,6 +109,8 @@ pub struct Node {
     pub external_resource_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
     #[prost(string, repeated, tag = "8")]
     pub boundary_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, optional, tag = "9")]
+    pub stencil_ref: ::core::option::Option<StencilRef>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct FlowAttributes {
@@ -120,6 +153,8 @@ pub struct Flow {
     pub provenance: i32,
     #[prost(string, repeated, tag = "8")]
     pub external_resource_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, optional, tag = "9")]
+    pub stencil_ref: ::core::option::Option<StencilRef>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct BoundaryAttributes {
@@ -152,6 +187,8 @@ pub struct Boundary {
     pub provenance: i32,
     #[prost(string, repeated, tag = "7")]
     pub external_resource_ids: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(message, optional, tag = "8")]
+    pub stencil_ref: ::core::option::Option<StencilRef>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ContainerStencil {

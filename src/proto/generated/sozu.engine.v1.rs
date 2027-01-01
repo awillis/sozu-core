@@ -327,6 +327,10 @@ pub struct SozuStencilDefinition {
     pub icon_ref: ::prost::alloc::string::String,
     #[prost(string, tag = "9")]
     pub metadata_json: ::prost::alloc::string::String,
+    #[prost(string, repeated, tag = "10")]
+    pub required_isolation_capabilities: ::prost::alloc::vec::Vec<
+        ::prost::alloc::string::String,
+    >,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct SozuStencilLibrary {
@@ -457,6 +461,7 @@ pub enum IssueCode {
     MissingInteractionNode = 26,
     MissingInteractionFlow = 27,
     InvalidIntendedPathStep = 28,
+    UnverifiedHwmIsolation = 29,
 }
 impl IssueCode {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -496,6 +501,7 @@ impl IssueCode {
             Self::MissingInteractionNode => "ISSUE_CODE_MISSING_INTERACTION_NODE",
             Self::MissingInteractionFlow => "ISSUE_CODE_MISSING_INTERACTION_FLOW",
             Self::InvalidIntendedPathStep => "ISSUE_CODE_INVALID_INTENDED_PATH_STEP",
+            Self::UnverifiedHwmIsolation => "ISSUE_CODE_UNVERIFIED_HWM_ISOLATION",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -538,6 +544,7 @@ impl IssueCode {
             "ISSUE_CODE_INVALID_INTENDED_PATH_STEP" => {
                 Some(Self::InvalidIntendedPathStep)
             }
+            "ISSUE_CODE_UNVERIFIED_HWM_ISOLATION" => Some(Self::UnverifiedHwmIsolation),
             _ => None,
         }
     }
