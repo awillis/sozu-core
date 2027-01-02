@@ -1,8 +1,8 @@
-//! `.sozu` SQLite 3 container schema v1 DDL and pragmas.
+//! `.sozu` SQLite 3 container schema v2 DDL and pragmas (backward-compatible with v1 reads).
 //!
 //! Strictly matches `Sozu Document Format.md`:
 //! - `application_id = 0x534F5A55` (ASCII `"SOZU"`)
-//! - `user_version = 1`
+//! - `user_version = 2` (accepts `container_version IN (1, 2)` on read)
 //! - `journal_mode = DELETE` (single portable file at rest, zero `-wal`/`-shm` sidecars)
 //! - `synchronous = FULL`, `foreign_keys = ON`, `trusted_schema = OFF`
 //! - Draft-safe omitted FKs on `flows.source_id`/`target_id`, `diagram_ports.internal_node_id`,
@@ -205,6 +205,58 @@ CREATE TABLE flows (
   CHECK ((stencil_library_id IS NULL) = (stencil_id IS NULL)),
   FOREIGN KEY (stencil_library_id, stencil_id)
     REFERENCES stencil_definitions(library_id, stencil_id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS interactions (
+  id                       TEXT    PRIMARY KEY,
+  name                     TEXT    NOT NULL,
+  description              TEXT    NOT NULL DEFAULT '',
+  suppress_size_warning    INTEGER NOT NULL DEFAULT 0 CHECK (suppress_size_warning IN (0, 1)),
+  review_status            TEXT    NOT NULL DEFAULT 'UNREVIEWED',
+  reviewed_content_sha256  TEXT    NOT NULL DEFAULT '',
+  classification_pb        BLOB    NOT NULL DEFAULT X'',
+  governance_pb            BLOB    NOT NULL DEFAULT X'',
+  custom_json              TEXT    NOT NULL DEFAULT '{}'
+);
+
+CREATE TABLE IF NOT EXISTS interaction_nodes (
+  interaction_id  TEXT NOT NULL REFERENCES interactions(id) ON DELETE CASCADE,
+  node_id         TEXT NOT NULL,
+  PRIMARY KEY (interaction_id, node_id)
+);
+
+CREATE TABLE IF NOT EXISTS interaction_flows (
+  interaction_id  TEXT NOT NULL REFERENCES interactions(id) ON DELETE CASCADE,
+  flow_id         TEXT NOT NULL,
+  PRIMARY KEY (interaction_id, flow_id)
+);
+
+CREATE TABLE IF NOT EXISTS intended_paths (
+  interaction_id  TEXT NOT NULL REFERENCES interactions(id) ON DELETE CASCADE,
+  id              TEXT NOT NULL,
+  name            TEXT NOT NULL,
+  description     TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (interaction_id, id)
+);
+
+CREATE TABLE IF NOT EXISTS intended_steps (
+  interaction_id    TEXT    NOT NULL,
+  intended_path_id  TEXT    NOT NULL,
+  step_order        INTEGER NOT NULL,
+  flow_id           TEXT    NOT NULL,
+  annotation        TEXT    NOT NULL DEFAULT '',
+  provenance        TEXT    NOT NULL DEFAULT '',
+  PRIMARY KEY (interaction_id, intended_path_id, step_order),
+  FOREIGN KEY (interaction_id, intended_path_id)
+    REFERENCES intended_paths(interaction_id, id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS interaction_links (
+  id                     TEXT PRIMARY KEY,
+  source_interaction_id  TEXT NOT NULL,
+  target_interaction_id  TEXT NOT NULL,
+  shared_entity_ids      TEXT NOT NULL DEFAULT '[]',
+  description            TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE policies (
