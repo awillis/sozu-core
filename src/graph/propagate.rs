@@ -212,3 +212,18 @@ pub(crate) fn propagate_model_classifications_full(
 
     (node_eff, container_eff)
 }
+
+/// Computes the effective exported HWM classification and taint caveats for a given edge/flow ID
+/// across either normalized v2 `model.flows` or legacy v1 `model.diagrams[*].flows`.
+pub fn export_edge_hwm(model: &Model, edge_id: &str) -> Option<(Classification, Vec<String>)> {
+    let flow = model.flows.iter().find(|f| f.id == edge_id).or_else(|| {
+        model
+            .diagrams
+            .values()
+            .flat_map(|d| d.flows.iter())
+            .find(|f| f.id == edge_id)
+    })?;
+    let exported = flow.attributes.classification.clone();
+    let blast_radius_taint: Vec<String> = exported.caveats.iter().cloned().collect();
+    Some((exported, blast_radius_taint))
+}

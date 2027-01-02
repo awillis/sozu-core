@@ -549,6 +549,59 @@ pub unsafe extern "C" fn core_sozu_import_bytes_pb(
     })
 }
 
+/// Computes `ExportEdgeHwmResponse` wire bytes from an `ExportEdgeHwmRequest` protobuf payload.
+///
+/// # Safety
+/// If `len > 0`, `req_pb` must point to `len` valid readable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn core_export_edge_hwm_pb(req_pb: *const u8, len: usize) -> CoreBytesResult {
+    wrap_bytes(|| {
+        use engine::proto::generated::model::Classification as ProtoClassification;
+        use engine::proto::generated::sozu::rpc::v1::{
+            ExportEdgeHwmRequest, ExportEdgeHwmResponse,
+        };
+        use engine::proto::ProtoMessage;
+
+        let bytes = read_bytes(req_pb, len)?;
+        let req = ExportEdgeHwmRequest::decode(bytes).map_err(|e| e.to_string())?;
+        let proto_model = req
+            .model
+            .ok_or_else(|| "missing required field: model".to_string())?;
+        let model = engine::domain::Model::try_from(proto_model).map_err(|e| e.to_string())?;
+        let (cls, taint) = engine::graph::propagate::export_edge_hwm(&model, &req.edge_id)
+            .ok_or_else(|| format!("edge/flow '{}' not found in model", req.edge_id))?;
+        let resp = ExportEdgeHwmResponse {
+            edge_id: req.edge_id,
+            exported_hwm: Some(ProtoClassification::from(&cls)),
+            blast_radius_taint: taint,
+        };
+        Ok(resp.encode_to_vec())
+    })
+}
+
+/// Parses a `sozu://` URI string into `ResolveModelUriResponse` wire bytes.
+///
+/// # Safety
+/// `uri_utf8` must be a valid NUL-terminated UTF-8 string.
+#[no_mangle]
+pub unsafe extern "C" fn core_resolve_model_uri_pb(uri_utf8: *const c_char) -> CoreBytesResult {
+    wrap_bytes(|| {
+        use engine::proto::generated::sozu::rpc::v1::ResolveModelUriResponse;
+        use engine::proto::ProtoMessage;
+
+        let uri = unsafe { read_required_str(uri_utf8, "uri_utf8") }?;
+        let parsed = engine::core::uri::SozuUri::parse(uri).map_err(|e| e.to_string())?;
+        let resp = ResolveModelUriResponse {
+            authority: parsed.authority,
+            model_id: parsed.model_id,
+            entity_kind: parsed.entity_kind.unwrap_or_default(),
+            entity_id: parsed.entity_id.unwrap_or_default(),
+            revision: parsed.revision.unwrap_or_default(),
+        };
+        Ok(resp.encode_to_vec())
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -84,6 +84,10 @@ CoreBytesResult core_sozu_validate_file_pb(const char *path_utf8);
 CoreBytesResult core_sozu_export_bytes_pb(const uint8_t *req_pb, size_t len);
 CoreBytesResult core_sozu_import_bytes_pb(const uint8_t *sqlite_bytes, size_t len);
 
+/* Additive v2 RPC Helpers (ABI v1) */
+CoreBytesResult core_export_edge_hwm_pb(const uint8_t *req_pb, size_t len);
+CoreBytesResult core_resolve_model_uri_pb(const char *uri_utf8);
+
 #ifdef __cplusplus
 }
 #endif
