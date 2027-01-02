@@ -26,8 +26,9 @@ use crate::core::governance::{Governance, GovernanceRule, RuleTarget, RuleType};
 use crate::core::level::Level;
 use crate::core::node::{Node, NodeAttributes, NodeType};
 use crate::model::{
-    ContainerPortBinding, ContainerStencil, Diagram, DiagramPort, HwmIsolationMode,
-    InteractionReviewStatus, InteractionSizeTier, Model, PortDirection, Template,
+    ContainerPortBinding, ContainerStencil, Diagram, DiagramPort, HwmIsolationMode, IntendedPath,
+    IntendedStep, Interaction, InteractionLink, InteractionReviewStatus, InteractionSizeTier,
+    Model, PortDirection, Template,
 };
 
 pub use prost::Message as ProtoMessage;
@@ -467,6 +468,138 @@ impl From<&Diagram> for ProtoDiagram {
     }
 }
 
+impl From<&IntendedStep> for ProtoIntendedStep {
+    fn from(s: &IntendedStep) -> Self {
+        Self {
+            step_order: s.step_order,
+            flow_id: s.flow_id.clone(),
+            annotation: s.annotation.clone(),
+            provenance: ProtoEntityProvenance::from(s.provenance) as i32,
+        }
+    }
+}
+
+impl From<&IntendedPath> for ProtoIntendedPath {
+    fn from(p: &IntendedPath) -> Self {
+        Self {
+            id: p.id.clone(),
+            name: p.name.clone(),
+            description: p.description.clone(),
+            steps: p.steps.iter().map(ProtoIntendedStep::from).collect(),
+        }
+    }
+}
+
+impl From<&Interaction> for ProtoInteraction {
+    fn from(ix: &Interaction) -> Self {
+        Self {
+            id: ix.id.clone(),
+            name: ix.name.clone(),
+            description: ix.description.clone(),
+            node_ids: ix.node_ids.clone(),
+            flow_ids: ix.flow_ids.clone(),
+            intended_paths: ix
+                .intended_paths
+                .iter()
+                .map(ProtoIntendedPath::from)
+                .collect(),
+            suppress_size_warning: ix.suppress_size_warning,
+            review_status: ProtoInteractionReviewStatus::from(ix.review_status) as i32,
+            reviewed_content_sha256: ix.reviewed_content_sha256.clone(),
+            classification: opt_proto_classification(&ix.classification),
+            governance: ix.governance.iter().map(ProtoGovernance::from).collect(),
+            custom: ix.custom.clone(),
+            policies: ix.policies.clone(),
+        }
+    }
+}
+
+impl From<&InteractionLink> for ProtoInteractionLink {
+    fn from(l: &InteractionLink) -> Self {
+        Self {
+            id: l.id.clone(),
+            source_interaction_id: l.source_interaction_id.clone(),
+            target_interaction_id: l.target_interaction_id.clone(),
+            shared_entity_ids: l.shared_entity_ids.clone(),
+            description: l.description.clone(),
+        }
+    }
+}
+
+impl TryFrom<ProtoIntendedStep> for IntendedStep {
+    type Error = ProtoError;
+
+    fn try_from(p: ProtoIntendedStep) -> Result<Self, Self::Error> {
+        Ok(Self {
+            step_order: p.step_order,
+            flow_id: p.flow_id,
+            annotation: p.annotation,
+            provenance: ProtoEntityProvenance::decode_domain(p.provenance)?,
+        })
+    }
+}
+
+impl TryFrom<ProtoIntendedPath> for IntendedPath {
+    type Error = ProtoError;
+
+    fn try_from(p: ProtoIntendedPath) -> Result<Self, Self::Error> {
+        Ok(Self {
+            id: p.id,
+            name: p.name,
+            description: p.description,
+            steps: p
+                .steps
+                .into_iter()
+                .map(IntendedStep::try_from)
+                .collect::<Result<Vec<_>, _>>()?,
+        })
+    }
+}
+
+impl TryFrom<ProtoInteraction> for Interaction {
+    type Error = ProtoError;
+
+    fn try_from(p: ProtoInteraction) -> Result<Self, Self::Error> {
+        Ok(Self {
+            id: p.id,
+            name: p.name,
+            description: p.description,
+            node_ids: p.node_ids,
+            flow_ids: p.flow_ids,
+            intended_paths: p
+                .intended_paths
+                .into_iter()
+                .map(IntendedPath::try_from)
+                .collect::<Result<Vec<_>, _>>()?,
+            suppress_size_warning: p.suppress_size_warning,
+            review_status: ProtoInteractionReviewStatus::decode_domain(p.review_status)?,
+            reviewed_content_sha256: p.reviewed_content_sha256,
+            classification: decode_classification_fields(0, p.classification)?,
+            governance: p
+                .governance
+                .into_iter()
+                .map(Governance::try_from)
+                .collect::<Result<Vec<_>, _>>()?,
+            custom: p.custom,
+            policies: p.policies,
+        })
+    }
+}
+
+impl TryFrom<ProtoInteractionLink> for InteractionLink {
+    type Error = ProtoError;
+
+    fn try_from(p: ProtoInteractionLink) -> Result<Self, Self::Error> {
+        Ok(Self {
+            id: p.id,
+            source_interaction_id: p.source_interaction_id,
+            target_interaction_id: p.target_interaction_id,
+            shared_entity_ids: p.shared_entity_ids,
+            description: p.description,
+        })
+    }
+}
+
 impl From<&Model> for ProtoModel {
     fn from(m: &Model) -> Self {
         Self {
@@ -481,8 +614,12 @@ impl From<&Model> for ProtoModel {
             nodes: m.nodes.iter().map(ProtoNode::from).collect(),
             flows: m.flows.iter().map(ProtoFlow::from).collect(),
             boundaries: m.boundaries.iter().map(ProtoBoundary::from).collect(),
-            interactions: Vec::new(),
-            interaction_links: Vec::new(),
+            interactions: m.interactions.iter().map(ProtoInteraction::from).collect(),
+            interaction_links: m
+                .interaction_links
+                .iter()
+                .map(ProtoInteractionLink::from)
+                .collect(),
             governance: m.governance.iter().map(ProtoGovernance::from).collect(),
             custom: m.custom.clone(),
         }
@@ -839,8 +976,16 @@ impl TryFrom<ProtoModel> for Model {
                 .into_iter()
                 .map(Boundary::try_from)
                 .collect::<Result<Vec<_>, _>>()?,
-            interactions: Vec::new(),
-            interaction_links: Vec::new(),
+            interactions: p
+                .interactions
+                .into_iter()
+                .map(Interaction::try_from)
+                .collect::<Result<Vec<_>, _>>()?,
+            interaction_links: p
+                .interaction_links
+                .into_iter()
+                .map(InteractionLink::try_from)
+                .collect::<Result<Vec<_>, _>>()?,
             governance: p
                 .governance
                 .into_iter()
